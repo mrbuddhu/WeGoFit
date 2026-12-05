@@ -75,6 +75,46 @@ test('a batch delivered late in the background still counts', () => {
   for (let i = 0; i <= 5; i++) s = api.addLocation(s, fix(i * 0.000126, T0 + i * 10000), T0 + 600000);
   assert.ok(s.distance > 60);
 });
+// Walks north at the given speed, a fix every 2 s; event(t) can disturb one.
+const outdoor = (type, maxKmh, kmh, seconds, event = () => null) => {
+  let s = api.createSession({ id: 's', userId: 'u', exercise: { trackingType: type, met: 4 }, outdoor: true, maxKmh }, T0);
+  let metres = 0;
+  for (let t = 2; t <= seconds; t += 2) {
+    const e = event(t) || {};
+    metres += (e.kmh ?? kmh) / 3.6 * 2;
+    if (e.drop) continue;
+    s = api.addLocation(s, { timestamp: T0 + t * 1000, coords: { latitude: (metres + (e.jump || 0)) / 111195, longitude: 32,
+      accuracy: 5, speed: (e.speed ?? e.kmh ?? kmh) / 3.6 } }, T0 + t * 1000);
+  }
+  return { ...s, expected: metres };
+};
+test('one GPS jump or speed spike does not turn a walk or run into a vehicle', () => {
+  for (const s of [outdoor('walking', 8, 5, 600, t => t === 100 ? { jump: 60 } : null),
+                   outdoor('running', 25, 10, 600, t => t === 200 ? { speed: 60 } : null)]) {
+    assert.equal(s.suspicious, false);
+    assert.ok(s.distance > s.expected * 0.95, `distance ${s.distance} of ${s.expected}`);
+  }
+});
+test('a brisk walker above the average limit is still tracked', () => {
+  const s = outdoor('walking', 8, 8.5, 600);
+  assert.equal(s.suspicious, false);
+  assert.ok(s.distance > s.expected * 0.95);
+});
+test('distance carries on after lost signal', () => {
+  const s = outdoor('cycling', 60, 22, 900, t => t > 300 && t <= 340 ? { drop: true } : null);
+  assert.equal(s.suspicious, false);
+  assert.ok(s.distance > s.expected * 0.93, `distance ${s.distance} of ${s.expected}`);
+});
+test('staying at driving speed is still flagged', () => {
+  const s = outdoor('walking', 8, 45, 120);
+  assert.equal(s.suspicious, true);
+  assert.equal(s.distance, 0);
+});
+test('with no step sensor indoor exercise uses its standard value', () => {
+  const exercise = { trackingType: 'indoor_cardio', met: 8 };
+  const measured = api.finishSession({ ...start(exercise, false), noStepSensor: true }, 70, T0 + 600000);
+  assert.ok(Math.abs(measured.kcalTotal - 8 * 70 / 6) < 1);
+});
 test('formatting', () => {
   assert.equal(api.paceText(6), '10:00'); assert.equal(api.paceText(0), '--:--');
   assert.equal(api.clockText(65), '01:05'); assert.equal(api.clockText(3665), '01:01:05');

@@ -6,6 +6,11 @@ import { assessFix } from "../utils/tracking";
 const ENERGY_WINDOW_SEC = 20;
 const GPS_STALE_MS = 30000;
 const MAX_ROUTE_POINTS = 3000;
+// The activity limits are averages, so single fixes get headroom above them.
+const SPIKE_ALLOWANCE = 1.5;
+// Only movement that stays too fast this long is treated as a vehicle.
+const VEHICLE_AFTER_MS = 60000;
+const STILL_AFTER_MS = 10000;
 
 export function createSession({ id, userId, exercise, outdoor, maxKmh }, now) {
   return {
@@ -27,6 +32,8 @@ export const activeSeconds = (session, now) => Math.floor(activeMs(session, now)
 
 function intensity(session, seconds, now) {
   const catalogMet = session.exercise.met || 1;
+  // Indoors with no step sensor there is nothing to measure, so use the exercise value.
+  if (!session.outdoor && session.noStepSensor) return catalogMet;
   const cadence = session.hasSteps ? (session.steps - session.committed.steps) * 60 / seconds : null;
   const moved = session.distance - session.committed.distance;
   const hasFix = session.outdoor && session.lastFixAt > 0 && (now - session.lastFixAt < GPS_STALE_MS || moved > 0);
@@ -77,13 +84,21 @@ export function setSteps(session, steps, now) {
 export function addLocation(session, location, now) {
   if (session.status !== "active") return session;
   // Background updates arrive in batches, so judge each fix against its own time.
-  const fix = assessFix(session.anchor, location, session.maxKmh, Math.min(now, location.timestamp));
-  const next = { ...session, suspicious: session.suspicious || !!fix.vehicleFlag, lastSeenAt: now };
+  const fix = assessFix(session.anchor, location, session.maxKmh * SPIKE_ALLOWANCE, Math.min(now, location.timestamp));
+  const next = { ...session, lastSeenAt: now };
   if (fix.reason === "invalid_or_stale_fix") return next;
+  next.fastSince = fix.vehicleFlag ? session.fastSince ?? location.timestamp : null;
+  if (fix.vehicleFlag && location.timestamp - next.fastSince >= VEHICLE_AFTER_MS) next.suspicious = true;
   next.speed = fix.speedKmh;
   if (!fix.accepted) {
     // Standing still still counts as having a fix.
     next.lastFixAt = location.timestamp;
+    if (fix.reason === "gap") {
+      next.anchor = fix.point;
+      next.segment = session.segment + 1;
+    }
+    // Between two counted fixes, keep showing the last pace.
+    if (fix.reason === "uncertain_displacement" && location.timestamp - session.anchor.ts < STILL_AFTER_MS) next.speed = session.speed;
     return next;
   }
   return {

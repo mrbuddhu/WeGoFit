@@ -58,6 +58,22 @@ Use a real Android phone with the preview APK, after sections 1 to 4 of `MANUAL_
 - [ ] Deny location: "GPS unavailable" with "Enable location". With permission and good signal it does not appear
 - [ ] Saved workout appears in the diary with the right time and calories
 
+## Every workout mode
+
+For each: start, move for 5 minutes, pause 1 minute, resume, finish, save, and find it in the diary.
+
+- [ ] Walking outdoor, screen locked
+- [ ] Walking indoor, phone in pocket
+- [ ] Running outdoor, screen locked
+- [ ] Running indoor, phone on you
+- [ ] Cycling outdoor, screen locked
+- [ ] Cycling indoor (time and calories, no score)
+- [ ] A step exercise (Burpees or High Knees), phone in pocket
+- [ ] The same with "Physical activity" permission refused: calories still counted
+- [ ] A strength exercise (Squats) and a recovery one (Yoga)
+- [ ] Outdoor run through a spot with poor signal: distance carries on afterwards
+- [ ] Swipe the app away during a workout, reopen: it is still there
+
 ## Weight, food, sync
 
 - [ ] Log weight (kg and lbs): chart, change and current weight update

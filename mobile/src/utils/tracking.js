@@ -23,9 +23,10 @@ export function assessFix(previous, location, maxKmh = 30, nowMs = Date.now()) {
   const metres = haversine(previous.lat, previous.lng, point.lat, point.lng);
   const inferredSpeed = metres / seconds * 3.6;
   const uncertainty = Math.max(5, Math.max(previous.accuracy || 0, c.accuracy) * 1.25);
-  if (metres <= uncertainty || metres >= 200 || inferredSpeed > maxKmh ||
-      (reportedSpeed !== null && reportedSpeed > maxKmh)) {
-    return { accepted: false, metres: 0, speedKmh: 0, reason: inferredSpeed > maxKmh || reportedSpeed > maxKmh ? "implausible_speed" : "uncertain_displacement", vehicleFlag: inferredSpeed > maxKmh || reportedSpeed > maxKmh };
-  }
+  const tooFast = inferredSpeed > maxKmh || (reportedSpeed !== null && reportedSpeed > maxKmh);
+  if (tooFast) return { accepted: false, metres: 0, speedKmh: 0, reason: "implausible_speed", vehicleFlag: true };
+  // A long jump at a believable speed is lost signal: start again from here, adding nothing.
+  if (metres >= 200) return { accepted: false, point, metres: 0, speedKmh: 0, reason: "gap" };
+  if (metres <= uncertainty) return { accepted: false, metres: 0, speedKmh: 0, reason: "uncertain_displacement" };
   return { accepted: true, point, metres, speedKmh: Math.round((reportedSpeed > 0 ? reportedSpeed : inferredSpeed) * 10) / 10 };
 }

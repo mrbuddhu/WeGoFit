@@ -29,6 +29,8 @@ This version has passed automated checks. It still needs testing on a real phone
 - 3-2-1 countdown before a workout starts.
 - Calories are based on your weight, the activity and the time, with active and total shown.
 - A "Workout in progress" button brings you back from other screens.
+- A brief GPS error or lost signal no longer stops the distance or throws the workout away.
+- Indoors, keep the phone on you so your movement is counted.
 - New weight tracker under Progress, with a chart, in kg or lbs.
 - Squad is now found under Train. Its bottom tab is gone.
 

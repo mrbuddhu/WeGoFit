@@ -78,16 +78,21 @@ async function ensurePermission(get, request) {
   return request();
 }
 
+// Remembered on the session so calories can fall back to the exercise value.
+function noStepSensor(reason) {
+  update(s => ({ ...s, noStepSensor: true }), { pedometer: reason });
+}
+
 async function startSteps(current) {
   const threshold = getWorkoutThreshold(trackingType(state.session.exercise));
   if (!threshold.usesPedometer) return emit({ pedometer: null });
   try {
-    if (!Pedometer || !(await Pedometer.isAvailableAsync())) return emit({ pedometer: "unavailable" });
+    if (!Pedometer || !(await Pedometer.isAvailableAsync())) return noStepSensor("unavailable");
     const { status } = await ensurePermission(Pedometer.getPermissionsAsync, Pedometer.requestPermissionsAsync);
     if (current !== operation) return undefined;
-    if (status !== "granted") return emit({ pedometer: "denied" });
+    if (status !== "granted") return noStepSensor("denied");
     // From here a step count of zero is a real measurement, not a missing one.
-    update(s => core.setSteps(s, s.steps, Date.now()), { pedometer: "ok" });
+    update(s => ({ ...core.setSteps(s, s.steps, Date.now()), noStepSensor: false }), { pedometer: "ok" });
     const base = state.session.steps;
     const subscription = Pedometer.watchStepCount(event => {
       if (current !== operation) return;
@@ -99,7 +104,7 @@ async function startSteps(current) {
     if (current !== operation) subscription.remove();
     else stepSubscription = subscription;
   } catch (_error) {
-    emit({ pedometer: "unavailable" });
+    noStepSensor("unavailable");
   }
   return undefined;
 }

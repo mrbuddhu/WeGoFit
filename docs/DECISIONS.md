@@ -43,6 +43,10 @@ None of these is implemented.
 - Android only counts steps while the app process is alive; steps cannot be backfilled afterwards.
 - A workout left with the app closed for more than 30 minutes is paused.
 - A half-finished workout saved by an older version is not carried over.
+- GPS readings may be up to 1.5 times an activity's average speed limit. A workout is only rejected as a vehicle after a full minute of too-fast movement, or an average above 1.5 times the limit.
+- After lost signal, distance restarts from the new position. The stretch without signal is not counted.
+- Indoors, if the step sensor is refused or missing, calories use the exercise's standard value. With a working sensor, a phone left on a table records almost no active calories.
+- Strength, recovery and stationary cycling show no integrity score, because the phone cannot check them.
 
 ## Food search
 

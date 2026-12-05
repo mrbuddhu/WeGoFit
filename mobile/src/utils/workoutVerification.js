@@ -52,7 +52,7 @@ function calculateIntegrityScore({ workoutType, distance_km, avgSpeed_kmh, durat
       value:  tooFast ? `${avgSpeed_kmh.toFixed(1)}km/h ⚠️ Too fast` : tooSlow ? `${avgSpeed_kmh.toFixed(1)}km/h (too slow)` : `${avgSpeed_kmh.toFixed(1)}km/h`,
       passed,
       points: passed ? 25 : 0,
-      flag:   tooFast ? "POSSIBLE_VEHICLE" : null,
+      flag:   avgSpeed_kmh > t.maxAvgSpeed_kmh * 1.5 ? "POSSIBLE_VEHICLE" : null,
     });
   } else if (!t.usesGPS) {
     score += 25;

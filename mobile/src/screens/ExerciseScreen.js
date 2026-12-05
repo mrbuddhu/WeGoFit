@@ -239,9 +239,12 @@ function LiveScreen({ snapshot, onLeave }) {
         {pedometer === "ok" && (
           <View style={{ flexDirection: "row", marginBottom: 12 }}><Stat icon="👟" value={session.steps.toLocaleString()} label="steps this session" /></View>
         )}
+        {pedometer === "ok" && !session.outdoor && (
+          <Text style={{ color: p.muted, fontSize: 12, textAlign: "center", marginBottom: 12 }}>Keep your phone on you so your movement is counted.</Text>
+        )}
         {(pedometer === "denied" || pedometer === "unavailable") && (
           <Text style={{ color: p.amber, fontSize: 12, textAlign: "center", marginBottom: 12 }}>
-            👟 {pedometer === "denied" ? "Allow Physical activity to count steps." : "Step sensor is unavailable on this phone."}
+            👟 {pedometer === "denied" ? "Allow Physical activity to count steps." : "Step sensor is unavailable on this phone."}{session.outdoor ? "" : " Calories use the standard value for this exercise."}
           </Text>
         )}
 
@@ -270,8 +273,12 @@ function SummaryScreen({ snapshot, onSaved }) {
   const distanceKm = Math.round(session.distance / 10) / 100;
   const avg = averageKmh(session, snapshot.now);
   // Indoor walking, running and cycling have no route to check.
-  const checkType = !session.outdoor && MOVING_TYPES.includes(type) ? "indoor_cardio" : type;
-  const usesGps = getWorkoutThreshold(checkType).usesGPS;
+  // A stationary bike gives the phone nothing to measure.
+  const checkType = !session.outdoor && type === "cycling" ? "timer"
+    : !session.outdoor && MOVING_TYPES.includes(type) ? "indoor_cardio" : type;
+  const { usesGPS: usesGps, usesPedometer } = getWorkoutThreshold(checkType);
+  // Without GPS or steps there is no score to show.
+  const checkable = usesGps || usesPedometer;
   const integrity = calculateIntegrityScore({ workoutType: checkType, distance_km: distanceKm, avgSpeed_kmh: avg, duration_sec: seconds, stepCount: session.steps });
   if (session.suspicious) { integrity.vehicleFlag = true; integrity.isVerified = false; }
 
@@ -305,14 +312,14 @@ function SummaryScreen({ snapshot, onSaved }) {
         maxSpeed: usesGps ? session.maxSpeed : 0,
         pace: usesGps ? paceText(avg) : "--",
         stepCount: session.steps,
-        integrityScore: integrity.score,
+        integrityScore: checkable ? integrity.score : null,
         verified: integrity.isVerified,
         suspiciousSpeed: session.suspicious,
         source: usesGps ? (integrity.isVerified ? "GPS_VERIFIED" : "GPS_UNVERIFIED") : (integrity.isVerified ? "STEPS_MET_VERIFIED" : "STEPS_MET_UNVERIFIED"),
         loggedAt: new Date().toISOString(),
       }, integrity.isVerified);
       await workout.clear();
-      onSaved(integrity.isVerified ? "Workout saved." : "Saved. It did not meet the minimum activity for challenge points.");
+      onSaved(!checkable || integrity.isVerified ? "Workout saved." : "Saved. It did not meet the minimum activity for challenge points.");
     } catch (_error) {
       Alert.alert("Could not save session", "Your session is still available. Please try again.");
     } finally { savingRef.current = false; }
@@ -342,7 +349,7 @@ function SummaryScreen({ snapshot, onSaved }) {
           </View>
         )}
 
-        <View style={{ backgroundColor: p.card, borderRadius: 20, padding: 20, marginBottom: 20, borderWidth: 2, borderColor: integrity.isVerified ? "#4CAF50" : "#F59E0B" }}>
+        {(checkable || integrity.vehicleFlag) && <View style={{ backgroundColor: p.card, borderRadius: 20, padding: 20, marginBottom: 20, borderWidth: 2, borderColor: integrity.isVerified ? "#4CAF50" : "#F59E0B" }}>
           {integrity.vehicleFlag ? (
             <Text style={{ color: p.muted, fontSize: 14, lineHeight: 20 }}>
               🚗 Unusual speed detected. This looks like a vehicle, so the session will not be saved.
@@ -362,7 +369,7 @@ function SummaryScreen({ snapshot, onSaved }) {
               ))}
             </>
           )}
-        </View>
+        </View>}
 
         {!integrity.vehicleFlag && <View style={{ flexDirection: "row", marginBottom: 12 }}><BigButton label="💾 Save Session" onPress={handleSave} /></View>}
         <TouchableOpacity onPress={integrity.vehicleFlag ? () => workout.clear().then(onSaved) : discard} style={{ alignItems: "center", paddingVertical: 10 }}>
@@ -517,7 +524,7 @@ export function ExerciseScreen({ navigation, trainSubBar }) {
               const cat   = lib?.category || ex.type || "belly_fat";
               const pill  = CAT_PILL[cat] || CAT_PILL.belly_fat;
               const emoji = lib?.emoji || ex.emoji || "🏃";
-              const hasScore = ex.integrityScore != null;
+              const hasScore = ex.integrityScore > 0;
               const scorePillBg    = !hasScore ? null : ex.integrityScore >= 60 ? "#ECFDF5" : "#FFFBEB";
               const scorePillColor = !hasScore ? null : ex.integrityScore >= 60 ? "#4CAF50" : "#F59E0B";
               const scorePillTxt   = !hasScore ? null : `${ex.verified ? "✅" : "⚠️"}${ex.integrityScore}`;
