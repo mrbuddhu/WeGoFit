@@ -1,3 +1,4 @@
+import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Linking, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, TouchableWithoutFeedback } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,6 +11,7 @@ import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 
 // ─── CONTACT SUPPORT SCREEN ───────────────────────────────────────────────────
 export function ContactSupportScreen({ onBack }) {
+  const appearance = useAppearance();
   const { profile } = useContext(Ctx);
   const { theme }   = useTheme();
   const C2          = theme;
@@ -32,7 +34,7 @@ export function ContactSupportScreen({ onBack }) {
   }
 
   async function handleSend() {
-    if (!message.trim()) return;
+    if (!message.trim() || sending) return;
     setSending(true);
     const ref    = generateTicketRef();
     setTicketRef(ref);
@@ -45,7 +47,7 @@ export function ContactSupportScreen({ onBack }) {
       await AsyncStorage.setItem("gofit_support_tickets", JSON.stringify(tickets));
     } catch (_e) { /* silent */ }
     try {
-      await supabase.from("support_tickets").insert({
+      const { error } = await supabase.from("support_tickets").insert({
         user_id:    profile?.id,
         ref,
         subject,
@@ -54,16 +56,17 @@ export function ContactSupportScreen({ onBack }) {
         from_email: profile?.email || "",
         status:     "pending",
       });
-    } catch (_e) {}
-    await new Promise(r => setTimeout(r, 1500));
-    setSending(false);
-    setSent(true);
+      if (error) throw error;
+      setSent(true);
+    } catch (_e) {
+      Alert.alert("Message not sent", "We could not confirm delivery. Please retry or email support@wegofit.app.");
+    } finally { setSending(false); }
   }
 
   if (sent) {
     return (
       <View style={{ flex: 1, backgroundColor: C2.bg, alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#ECFDF5",
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: appearance.color("#ECFDF5","backgroundColor"),
           alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
           <Text style={{ fontSize: 40 }}>✅</Text>
         </View>
@@ -81,7 +84,7 @@ export function ContactSupportScreen({ onBack }) {
         </View>
         <TouchableOpacity onPress={onBack}
           style={{ backgroundColor: ROSE, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 40 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "800" }}>Back to Profile</Text>
+          <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 16, fontWeight: "800" }}>Back to Profile</Text>
         </TouchableOpacity>
       </View>
     );
@@ -120,7 +123,7 @@ export function ContactSupportScreen({ onBack }) {
               style={{ backgroundColor: subject === s ? ROSE : C2.cardLight, borderRadius: 20,
                 paddingHorizontal: 14, paddingVertical: 8, marginRight: 8,
                 borderWidth: 1, borderColor: subject === s ? ROSE : C2.border }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: subject === s ? "#FFFFFF" : C2.textSub }}>{s}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: subject === s ? appearance.color("#29272B","onAccent") : C2.textSub }}>{s}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -148,11 +151,11 @@ export function ContactSupportScreen({ onBack }) {
             justifyContent: "center", gap: 8 }}>
           {sending ? (
             <>
-              <ActivityIndicator color="#FFFFFF" size="small" />
-              <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "800" }}>Sending...</Text>
+              <ActivityIndicator color={appearance.color("#29272B","color")} size="small" />
+              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "800" }}>Sending...</Text>
             </>
           ) : (
-            <Text style={{ color: message.trim() ? "#FFFFFF" : C2.textSub, fontSize: 16, fontWeight: "800" }}>
+            <Text style={{ color: message.trim() ? appearance.color("#29272B","onAccent") : C2.textSub, fontSize: 16, fontWeight: "800" }}>
               Send Message 📨
             </Text>
           )}

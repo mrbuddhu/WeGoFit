@@ -1,5 +1,6 @@
+import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef, useCallback } from "react";
-import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions } from "react-native";
+import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions, BackHandler } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,12 +24,11 @@ import { CommunityScreen } from "../screens/CommunityScreen";
 import { SleepScreen } from "../screens/SleepScreen";
 import { MealPlannerScreen } from "../screens/MealPlannerScreen";
 import { WorkoutProgressScreen } from "../screens/ProgressScreen";
-import { VideoScreen } from "../screens/SleepScreen";
 import { TrainScreen, TrainSubBar, NutritionScreen } from "../screens/TrainScreen";
-import { AuthScreen } from "../screens/SignInScreen";
+import { AuthScreen, PasswordRecoveryScreen } from "../screens/SignInScreen";
 import { CoachDashboard } from "../screens/CoachDashboardScreen";
 import { CoachChallenges } from "../screens/CoachChallengesScreen";
-import { SubscriptionScreen } from "../screens/SubscriptionScreen";
+import { SubscriptionScreen, useSubscriptionStatus } from "../screens/SubscriptionScreen";
 import { OnboardingScreen } from "../screens/OnboardingScreen";
 import {
   PreAuthCoachWelcomeScreen,
@@ -70,108 +70,6 @@ async function getTrialDaysElapsed(userId) {
     }
     return null;
   } catch (_e) { return null; }
-}
-
-function useSubscriptionStatus(userId, email) {
-  const [subStatus,   setSubStatus]   = useState("loading");
-  const [trialDays,   setTrialDays]   = useState(0);   // days elapsed in trial
-  const [trialStats,  setTrialStats]  = useState(null); // { meals, workouts, sleepDays }
-
-  const check = useCallback(async (override) => {
-    if (!userId) { setSubStatus("none"); return; }
-
-    // 1. VIP — always full access
-    if (isVIPAccount(email)) { setSubStatus("active"); return; }
-
-    // 2. Active Supabase subscription
-    try {
-      const { data } = await supabase
-        .from("subscriptions")
-        .select("status")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .limit(1)
-        .maybeSingle();
-      if (data) { setSubStatus("active"); return; }
-    } catch (_e) {}
-
-    // 3. Trial check
-    const elapsed = await getTrialDaysElapsed(userId);
-    if (elapsed !== null) {
-      setTrialDays(elapsed);
-      // Day-5 reminder (show once per day using a flag)
-      if (elapsed === 5) {
-        const remKey = `gf_trial_rem5_${userId}`;
-        const shown  = await AsyncStorage.getItem(remKey).catch(() => null);
-        if (!shown) {
-          await AsyncStorage.setItem(remKey, "1").catch(() => {});
-          Alert.alert("WeGoFit Trial", "Your WeGoFit trial ends in 2 days! 🔥 Keep your progress going");
-        }
-      }
-      // Day-7 reminder
-      if (elapsed === 7) {
-        const remKey = `gf_trial_rem7_${userId}`;
-        const shown  = await AsyncStorage.getItem(remKey).catch(() => null);
-        if (!shown) {
-          await AsyncStorage.setItem(remKey, "1").catch(() => {});
-          Alert.alert("WeGoFit Trial", "Your WeGoFit trial ends today! Subscribe now to keep your data");
-        }
-      }
-      if (elapsed < 7) {
-        await AsyncStorage.setItem(trialStatusKey(userId), "active").catch(() => {});
-        setSubStatus(override === "trial" ? "trial" : "trial");
-        return;
-      }
-      // Trial expired
-      await AsyncStorage.setItem(trialStatusKey(userId), "expired").catch(() => {});
-      // Gather activity summary
-      try {
-        const keys = await AsyncStorage.getAllKeys();
-        const logKeys = keys.filter(k => k.startsWith("gf_log_"));
-        let meals = 0;
-        for (const k of logKeys) {
-          const raw = await AsyncStorage.getItem(k);
-          if (raw) {
-            try {
-              const log = JSON.parse(raw);
-              const entries = [
-                ...(log.breakfast || []), ...(log.lunch || []),
-                ...(log.dinner || []),  ...(log.snacks || []),
-              ];
-              meals += entries.length;
-            } catch (_e) {}
-          }
-        }
-        const wRaw = await AsyncStorage.getItem(`gf_workouts_${userId}`).catch(() => null);
-        const workouts = wRaw ? (JSON.parse(wRaw) || []).length : 0;
-        const sRaw = await AsyncStorage.getItem(`gf_sleep_${userId}`).catch(() => null);
-        const sleepDays = sRaw ? (JSON.parse(sRaw) || []).length : 0;
-        setTrialStats({ meals, workouts, sleepDays });
-      } catch (_e) { setTrialStats({ meals: 0, workouts: 0, sleepDays: 0 }); }
-      setSubStatus("expired_trial");
-      return;
-    }
-
-    // 4. No trial, no sub
-    setSubStatus("none");
-  }, [userId, email]);
-
-  useEffect(() => {
-    let cancelled = false;
-    check().then(() => {}).catch(() => {});
-    return () => { cancelled = true; };
-  }, [check]);
-
-  const activate = useCallback((mode) => {
-    if (mode === "trial") {
-      setTrialDays(0);
-      setSubStatus("trial");
-    } else {
-      setSubStatus("active");
-    }
-  }, []);
-
-  return { subStatus, trialDays, trialStats, activate, recheck: check };
 }
 
 // ─── TAB ICON ────────────────────────────────────────────────────────────────
@@ -226,11 +124,13 @@ const NAV_TABS = [
   { name: "Home",      icon: "home"      },
   { name: "Nutrition", icon: "nutrition" },
   { name: "Train",     icon: "train"     },
+  { name: "Squad",     icon: "squad"     },
   { name: "Coach",     icon: "coach"     },
   { name: "Profile",   icon: "profile"   },
 ];
 
 function CustomTabBar({ state, descriptors, navigation }) {
+  const appearance = useAppearance();
   const insets    = useSafeAreaInsets();
   const tabWidth  = Math.floor(SW / NAV_TABS.length);
   const bottomPad = insets.bottom > 0 ? insets.bottom : 8;
@@ -260,9 +160,9 @@ function CustomTabBar({ state, descriptors, navigation }) {
   return (
     <View style={{
       flexDirection:   "row",
-      backgroundColor: "#111827",
+      backgroundColor: appearance.color("#FFFFFF","backgroundColor"),
       borderTopWidth:  0.5,
-      borderTopColor:  "rgba(255,255,255,0.08)",
+      borderTopColor:  appearance.color("#EDE7E3","borderTopColor"),
       width:           SW,
       height:          56 + bottomPad,
       paddingBottom:   bottomPad,
@@ -270,7 +170,7 @@ function CustomTabBar({ state, descriptors, navigation }) {
       {visibleRoutes.map((route) => {
         const tab       = NAV_TABS.find(t => t.name === route.name);
         const isFocused = state.index === state.routes.indexOf(route);
-        const color     = isFocused ? ROSE : "rgba(255,255,255,0.35)";
+        const color     = isFocused ? ROSE : appearance.colors.textSub;
         const isCoach   = tab.name === "Coach";
 
         const onPress = () => {
@@ -322,11 +222,11 @@ function CustomTabBar({ state, descriptors, navigation }) {
                     borderRadius: 8,
                     backgroundColor: ROSE,
                     alignItems: "center", justifyContent: "center",
-                    borderWidth: 1.5, borderColor: "#111827",
+                    borderWidth: 1.5, borderColor: appearance.color("#FFFFFF","borderColor"),
                     paddingHorizontal: unreadCoachMessages > 1 ? 3 : 0,
                   }}>
                     {unreadCoachMessages > 1 && (
-                      <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "800", lineHeight: 12 }}>
+                      <Text style={{ color: appearance.color("#29272B","color"), fontSize: 9, fontWeight: "800", lineHeight: 12 }}>
                         {unreadCoachMessages > 9 ? "9+" : unreadCoachMessages}
                       </Text>
                     )}
@@ -361,22 +261,22 @@ function AppTabs() {
       <Tab.Screen name="Home"      component={DashboardScreen}  />
       <Tab.Screen name="Nutrition" component={NutritionScreen}  />
       <Tab.Screen name="Train"     component={TrainScreen}      />
+      <Tab.Screen name="Squad"    component={CommunityScreen} />
       <Tab.Screen name="Coach"     component={CoachScreen}      />
       <Tab.Screen name="Profile"   component={ProfileScreen}    />
       {/* Hidden routes — accessible via navigation.navigate() */}
-      <Tab.Screen name="Squad"    component={CommunityScreen}   options={{ tabBarButton: () => null }} />
       <Tab.Screen name="Sleep"    component={SleepScreen}       options={{ tabBarButton: () => null }} />
       <Tab.Screen name="Diary"    component={DiaryScreen}       options={{ tabBarButton: () => null }} />
       <Tab.Screen name="MealPlan" component={MealPlannerScreen} options={{ tabBarButton: () => null }} />
       <Tab.Screen name="Exercise" component={ExerciseScreen}    options={{ tabBarButton: () => null }} />
-      <Tab.Screen name="Videos"   component={VideoScreen}       options={{ tabBarButton: () => null }} />
     </Tab.Navigator>
   );
 }
 
 // ─── ROOT ─────────────────────────────────────────────────────────────────────
 function GoFitRoot() {
-  const { session, authLoading } = useContext(AuthCtx);
+  const appearance = useAppearance();
+  const { session, authLoading, passwordRecovery } = useContext(AuthCtx);
 
   // Launch screen state — shown for up to 2s while checking stored auth
   const [launching,       setLaunching]       = useState(true);
@@ -388,6 +288,21 @@ function GoFitRoot() {
   const [pendingGoal,    setPendingGoal]    = useState("lose");
   const [pendingChallenge, setPendingChallenge] = useState({ title: "Staying Consistent", subtitle: "I start strong but struggle to stay on track" });
   const [pendingAbout,   setPendingAbout]   = useState(null);
+
+  async function returnToLogin() {
+    await AsyncStorage.removeItem("gofit_pending_onboarding").catch(() => {});
+    setPreAuthStep("auth");
+  }
+  useEffect(() => {
+    if (session || passwordRecovery || preAuthStep === "auth") return;
+    const previous = { coachWelcome: "auth", goal: "auth", biggestChallenge: "goal", aboutYou: "biggestChallenge", plan: "aboutYou", createAccount: "plan" };
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const next = previous[preAuthStep] || "auth";
+      if (next === "auth") returnToLogin(); else setPreAuthStep(next);
+      return true;
+    });
+    return () => sub.remove();
+  }, [session, passwordRecovery, preAuthStep]);
 
   // When session is cleared (logout), reset pre-auth flow to the Sign In screen
   useEffect(() => {
@@ -415,12 +330,16 @@ function GoFitRoot() {
   // Launch Screen — shown while checking auth state
   if (launching || authLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#0A0A14", alignItems: "center", justifyContent: "center" }}>
-        <Image source={require("../../assets/Enhanced_Logo.PNG")} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+      <View style={{ flex: 1, backgroundColor: appearance.colors.bg, alignItems: "center", justifyContent: "center" }}>
+        <Image source={require("../../assets/Enhanced_Logo.png")} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
         <ActivityIndicator color={ROSE} style={{ marginTop: 24 }} size="small" />
       </View>
     );
   }
+
+  // Always show the password form first. A recovery link creates a temporary
+  // Supabase session, so checking this before normal signed-in routing is vital.
+  if (passwordRecovery) return <PasswordRecoveryScreen />;
 
   // Returning user with valid session — skip straight to dashboard
   if (session && skipToHome) {
@@ -432,7 +351,7 @@ function GoFitRoot() {
       );
     }
     return (
-      <GoFitProvider clientId={session.userId} clientEmail={session.email}>
+      <GoFitProvider key={session.userId} clientId={session.userId} clientEmail={session.email}>
         <ClientApp />
       </GoFitProvider>
     );
@@ -508,6 +427,7 @@ function GoFitRoot() {
     if (preAuthStep === "createAccount") {
       return (
         <AccountCreationScreen
+          onLogin={returnToLogin}
           onNext={() => { /* session is now set by signUp, ClientApp will show SubscriptionScreen */ }}
           onBack={() => setPreAuthStep("plan")}
           pendingGoal={pendingGoal}
@@ -536,13 +456,14 @@ function GoFitRoot() {
 
   // Client session — wrap GoFitProvider
   return (
-    <GoFitProvider clientId={session.userId} clientEmail={session.email}>
+    <GoFitProvider key={session.userId} clientId={session.userId} clientEmail={session.email}>
       <ClientApp />
     </GoFitProvider>
   );
 }
 
 function TrialReminderModal({ visible, firstName, daysLeft, isExpired, isFirstLogin, profile, onUpgrade, onDismiss }) {
+  const appearance = useAppearance();
   let title, message, buttonLabel, showMaybeLater;
 
   if (isExpired) {
@@ -575,20 +496,20 @@ function TrialReminderModal({ visible, firstName, daysLeft, isExpired, isFirstLo
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={{
-        flex: 1, backgroundColor: "rgba(0,0,0,0.45)",
+        flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.45)","backgroundColor"),
         alignItems: "center", justifyContent: "center", padding: 24,
       }}>
         <View style={{
-          backgroundColor: "#FFF8FA", borderRadius: 24, padding: 28,
+          backgroundColor: appearance.color("#FFF8FA","backgroundColor"), borderRadius: 24, padding: 28,
           width: "100%", maxWidth: 360,
-          shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 8 },
+          shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 8 },
           elevation: 12,
         }}>
           <Text style={{ fontSize: 38, textAlign: "center", marginBottom: 12 }}>👑</Text>
-          <Text style={{ fontSize: 20, fontWeight: "800", color: "#1A1A1A", textAlign: "center", marginBottom: 10, lineHeight: 26 }}>
+          <Text style={{ fontSize: 20, fontWeight: "800", color: appearance.color("#1A1A1A","color"), textAlign: "center", marginBottom: 10, lineHeight: 26 }}>
             {title}
           </Text>
-          <Text style={{ fontSize: 14, color: "#666", textAlign: "center", lineHeight: 21, marginBottom: 24 }}>
+          <Text style={{ fontSize: 14, color: appearance.color("#777278","color"), textAlign: "center", lineHeight: 21, marginBottom: 24 }}>
             {message}
           </Text>
           <TouchableOpacity
@@ -598,13 +519,13 @@ function TrialReminderModal({ visible, firstName, daysLeft, isExpired, isFirstLo
               shadowColor: ROSE, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
               elevation: 4, marginBottom: showMaybeLater ? 12 : 0,
             }}>
-            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>
+            <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>
               {buttonLabel}
             </Text>
           </TouchableOpacity>
           {showMaybeLater && (
             <TouchableOpacity onPress={onDismiss} style={{ alignItems: "center", padding: 10 }}>
-              <Text style={{ fontSize: 14, color: "#AAA", fontWeight: "500" }}>Maybe Later</Text>
+              <Text style={{ fontSize: 14, color: appearance.color("#AAA","color"), fontWeight: "500" }}>Maybe Later</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -614,11 +535,13 @@ function TrialReminderModal({ visible, firstName, daysLeft, isExpired, isFirstLo
 }
 
 function ClientApp() {
-  const { onboarded, loading, isOnline, profile, completeOnboarding } = useContext(Ctx);
+  const appearance = useAppearance();
+  const { onboarded, loading, isOnline, profile, completeOnboarding, setEntitlement } = useContext(Ctx);
   const { isDark, theme } = useTheme();
   const { session } = useContext(AuthCtx);
   const insets = useSafeAreaInsets();
   const { subStatus, trialDays, trialStats, activate } = useSubscriptionStatus(session?.userId, session?.email);
+  useEffect(() => { setEntitlement(subStatus); }, [subStatus, setEntitlement]);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [activeRoute, setActiveRoute] = useState("Home");
@@ -647,8 +570,10 @@ function ClientApp() {
         if (raw) {
           const pending = JSON.parse(raw);
           await AsyncStorage.removeItem("gofit_pending_onboarding");
+          if (!pending.pending_email || pending.pending_email !== session?.email?.trim().toLowerCase()) return;
+          const { pending_email, ...onboardingData } = pending;
           const name = session?.name || "";
-          await completeOnboarding({ ...pending, name, member_since: pending.member_since || todayKey() });
+          await completeOnboarding({ ...onboardingData, name, member_since: pending.member_since || todayKey() });
         }
       } catch (_e) {}
     })();
@@ -667,9 +592,9 @@ function ClientApp() {
 
   if (loading || subStatus === "loading") {
     return (
-      <View style={{ flex: 1, backgroundColor: "#1A1A2E", alignItems: "center", justifyContent: "center" }}>
-        <Image source={require("../../assets/Enhanced_Logo.PNG")} style={{ width: 180, height: 180, resizeMode: "contain", marginBottom: 8 }} />
-        <Text style={{ color: "#FFFFFF99", fontSize: 14, fontWeight: "500", letterSpacing: 0.5, marginBottom: 24 }}>Better Habits. Better You.</Text>
+      <View style={{ flex: 1, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
+        <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 180, resizeMode: "contain", marginBottom: 8 }} />
+        <Text style={{ color: appearance.color("#29272B","color"), fontSize: 14, fontWeight: "500", letterSpacing: 0.5, marginBottom: 24 }}>Better Habits. Better You.</Text>
         <ActivityIndicator color={ROSE} style={{ marginTop: 12 }} />
       </View>
     );
@@ -703,10 +628,10 @@ function ClientApp() {
         <View style={{ height: insets.top, backgroundColor: theme.bg }} />
         {!isOnline && (
           <View style={{
-            backgroundColor: "#92400E", paddingVertical: 8, paddingHorizontal: 16,
+            backgroundColor: appearance.color("#92400E","backgroundColor"), paddingVertical: 8, paddingHorizontal: 16,
             flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
           }}>
-            <Text style={{ color: "#FEF3C7", fontSize: 13, fontWeight: "600" }}>
+            <Text style={{ color: appearance.color("#FEF3C7","color"), fontSize: 13, fontWeight: "600" }}>
               You are offline. Some features are unavailable.
             </Text>
           </View>
@@ -716,14 +641,14 @@ function ClientApp() {
           <TouchableOpacity
             onPress={openPaywall}
             style={{
-              backgroundColor: "#FFF5F0", paddingVertical: 8,
+              backgroundColor: appearance.color("#FFF5F0","backgroundColor"), paddingVertical: 8,
               flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
-              borderBottomWidth: 1, borderBottomColor: "#FECDD3",
+              borderBottomWidth: 1, borderBottomColor: appearance.color("#FECDD3","borderBottomColor"),
             }}>
-            <Text style={{ fontSize: 12, color: "#1A1A1A", fontWeight: "500" }}>
+            <Text style={{ fontSize: 12, color: appearance.color("#1A1A1A","color"), fontWeight: "500" }}>
               🔥 Free Trial: {daysLeft} day{daysLeft !== 1 ? "s" : ""} remaining —{" "}
             </Text>
-            <Text style={{ fontSize: 12, color: ROSE, fontWeight: "800" }}>Upgrade Now</Text>
+            <Text style={{ fontSize: 12, color: appearance.colors.accentText, fontWeight: "800" }}>Upgrade Now</Text>
           </TouchableOpacity>
         )}
         <NavigationContainer

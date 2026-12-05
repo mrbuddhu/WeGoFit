@@ -1,0 +1,11 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(path.join(__dirname,'../src/utils/foodNutrition.js'),'utf8').replace(/^export /gm,'');
+const normalize=vm.runInNewContext(source+';normalizeFoodNutrition');
+const valid={foodName:'Matooke',calories:120,protein:1,carbs:30,fat:0,fiber:2};
+assert.equal(normalize(valid,'matooke').foodName,'Matooke');console.log('PASS complete food nutrients accepted');
+assert.equal(normalize({...valid,calories:0},'water').calories,0);console.log('PASS valid zero calories accepted');
+for(const value of [-1,Infinity,'bad',null,undefined,true])assert.throws(()=>normalize({...valid,protein:value},'food'),/API_ERROR/);console.log('PASS negative nonfinite missing and invalid nutrients rejected');
+assert.throws(()=>normalize({...valid,calories:10001},'food'),/API_ERROR/);console.log('PASS implausible nutrient range rejected');
+assert.throws(()=>normalize({error:'missing'},'food'),/FOOD_NOT_FOUND/);console.log('PASS provider food-not-found preserved');
+assert.equal(normalize({...valid,calories:'120.2'},'food').calories,120);console.log('PASS numeric provider values normalized');
+console.log('6 nutrition validation checks passed; provider nutritional accuracy remains unverified.');

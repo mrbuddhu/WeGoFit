@@ -1,13 +1,16 @@
-import React, { useState, useContext, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Platform, Image, Linking } from "react-native";
+import { useAppearance } from "../contexts/AppearanceContext";
+import { lastNDays } from "../utils/mealPlan";
+import Svg, { Text as SvgText, Path, Rect } from "react-native-svg";
+import React, { useState, useContext, useEffect, useRef } from "react";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Platform, Image, Linking, TouchableWithoutFeedback, Alert, KeyboardAvoidingView, Keyboard, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, C, SH } from "../lib/constants";
+import { ROSE, ROSE_DIM, C, SH, SW, LOGO_URI } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { SLEEP_GOAL, parseSleepTime, calcSleepDuration, sleepQuality, sleepQualityEmoji, fmtSleepDur, fmt12h, sleepBarColor } from "../utils/sleep";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 import { SLEEP_TIPS } from "../data/community";
-import { EXERCISES, EXERCISE_CATEGORIES, VIDEO_LIBRARY, VIDEO_CAT_META } from "../data/exercises";
+import { EXERCISES, EXERCISE_CATEGORIES } from "../data/exercises";
 
 // ─── SLEEP SCREEN ─────────────────────────────────────────────────────────────
 
@@ -17,6 +20,7 @@ const ITEM_H = 52;
 const VISIBLE = 5; // rows visible in the wheel
 
 function WheelColumn({ items, selectedIndex, onSelect, width = 80 }) {
+  const appearance = useAppearance();
   const scrollRef = useRef(null);
   const [ready, setReady] = useState(false);
 
@@ -33,7 +37,7 @@ function WheelColumn({ items, selectedIndex, onSelect, width = 80 }) {
       <View pointerEvents="none" style={{
         position: "absolute", top: ITEM_H * 2, left: 0, right: 0, height: ITEM_H,
         borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: ROSE,
-        backgroundColor: "rgba(244,63,142,0.06)", zIndex: 2,
+        backgroundColor: appearance.color("rgba(244,63,142,0.06)","backgroundColor"), zIndex: 2,
       }} />
       {/* Fade top */}
       <View pointerEvents="none" style={{
@@ -70,7 +74,7 @@ function WheelColumn({ items, selectedIndex, onSelect, width = 80 }) {
           >
             <Text style={{
               fontSize: 22, fontWeight: i === selectedIndex ? "800" : "400",
-              color: i === selectedIndex ? ROSE : "#888",
+              color: i === selectedIndex ? ROSE : appearance.color("#777278","color"),
               opacity: Math.abs(i - selectedIndex) > 2 ? 0.3 : 1,
             }}>
               {item}
@@ -109,6 +113,7 @@ function wheelTo24(hIdx, mIdx, ampm) {
 }
 
 function TimePickerModal({ visible, value, label, onConfirm, onClose }) {
+  const appearance = useAppearance();
   const parsed = parse24ToWheel(value);
   const [hIdx,  setHIdx]  = useState(parsed.hIdx);
   const [mIdx,  setMIdx]  = useState(parsed.mIdx);
@@ -132,30 +137,30 @@ function TimePickerModal({ visible, value, label, onConfirm, onClose }) {
   return (
     <Modal visible={visible} transparent animationType="slide" presentationStyle="overFullScreen">
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" }}>
+        <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.7)","backgroundColor"), justifyContent: "flex-end" }}>
           <TouchableWithoutFeedback>
             <View style={{
-              backgroundColor: "#111827", borderTopLeftRadius: 28, borderTopRightRadius: 28,
+              backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 28, borderTopRightRadius: 28,
               paddingBottom: 36, paddingTop: 6,
             }}>
               {/* Drag handle */}
-              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)",
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: appearance.color("#EDE7E3","backgroundColor"),
                 alignSelf: "center", marginBottom: 12 }} />
 
               {/* Header */}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between",
                 paddingHorizontal: 24, marginBottom: 8 }}>
                 <TouchableOpacity onPress={onClose}>
-                  <Text style={{ fontSize: 15, color: "rgba(255,255,255,0.45)", fontWeight: "600" }}>Cancel</Text>
+                  <Text style={{ fontSize: 15, color: appearance.color("#777278","color"), fontWeight: "600" }}>Cancel</Text>
                 </TouchableOpacity>
-                <Text style={{ fontSize: 16, fontWeight: "800", color: "#FFFFFF" }}>{label}</Text>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: appearance.color("#29272B","color") }}>{label}</Text>
                 <TouchableOpacity onPress={handleConfirm}>
-                  <Text style={{ fontSize: 15, color: ROSE, fontWeight: "800" }}>Done</Text>
+                  <Text style={{ fontSize: 15, color: appearance.colors.accentText, fontWeight: "800" }}>Done</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Preview */}
-              <Text style={{ textAlign: "center", fontSize: 28, fontWeight: "800", color: ROSE, marginBottom: 4 }}>
+              <Text style={{ textAlign: "center", fontSize: 28, fontWeight: "800", color: appearance.colors.accentText, marginBottom: 4 }}>
                 {preview}
               </Text>
 
@@ -163,7 +168,7 @@ function TimePickerModal({ visible, value, label, onConfirm, onClose }) {
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center",
                 paddingHorizontal: 16, gap: 4 }}>
                 <WheelColumn items={HOURS_12}   selectedIndex={hIdx}  onSelect={setHIdx}  width={72} />
-                <Text style={{ fontSize: 26, fontWeight: "800", color: "rgba(255,255,255,0.3)", marginBottom: 0 }}>:</Text>
+                <Text style={{ fontSize: 26, fontWeight: "800", color: appearance.color("#777278","color"), marginBottom: 0 }}>:</Text>
                 <WheelColumn items={MINUTES_30} selectedIndex={mIdx}  onSelect={setMIdx}  width={72} />
                 <WheelColumn items={AMPM}       selectedIndex={ampm}  onSelect={setAmpm}  width={64} />
               </View>
@@ -176,28 +181,29 @@ function TimePickerModal({ visible, value, label, onConfirm, onClose }) {
 }
 
 function TimeInput({ label, icon, value, onChange }) {
+  const appearance = useAppearance();
   const [open, setOpen] = useState(false);
   const display = fmt12h(value);
 
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, fontWeight: "600", marginBottom: 6 }}>
+      <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600", marginBottom: 6 }}>
         {icon}  {label}
       </Text>
       <TouchableOpacity
         onPress={() => setOpen(true)}
         activeOpacity={0.75}
         style={{
-          backgroundColor: "#1E2837", borderRadius: 12, padding: 14,
-          borderWidth: 1.5, borderColor: "rgba(255,255,255,0.1)",
+          backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 14,
+          borderWidth: 1.5, borderColor: appearance.color("#EDE7E3","borderColor"),
           flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
         }}>
         <Text style={{ fontSize: 22 }}>🕐</Text>
-        <Text style={{ fontSize: 22, fontWeight: "800", color: "#FFFFFF", letterSpacing: 1 }}>
+        <Text style={{ fontSize: 22, fontWeight: "800", color: appearance.color("#29272B","color"), letterSpacing: 1 }}>
           {display}
         </Text>
       </TouchableOpacity>
-      <Text style={{ color: "rgba(255,255,255,0.25)", fontSize: 11, textAlign: "center", marginTop: 4 }}>
+      <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, textAlign: "center", marginTop: 4 }}>
         tap to change
       </Text>
       <TimePickerModal
@@ -212,6 +218,7 @@ function TimeInput({ label, icon, value, onChange }) {
 }
 
 function LogSleepModal({ visible, existing, onClose }) {
+  const appearance = useAppearance();
   const { logSleep } = useContext(Ctx);
   const [bedTime,  setBedTime]  = useState(existing?.bedTime  || "22:00");
   const [wakeTime, setWakeTime] = useState(existing?.wakeTime || "06:00");
@@ -228,7 +235,6 @@ function LogSleepModal({ visible, existing, onClose }) {
   }, [autoQ, overrideQ]);
 
   // Reset when modal opens — existing is intentionally excluded to avoid re-running mid-session
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (visible) {
       setBedTime(existing?.bedTime   || "22:00");
@@ -258,18 +264,18 @@ function LogSleepModal({ visible, existing, onClose }) {
     <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+          <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.55)","backgroundColor"), justifyContent: "flex-end" }}>
             <TouchableWithoutFeedback>
-              <View style={{ backgroundColor: "#111827", borderTopLeftRadius: 28, borderTopRightRadius: 28,
+              <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 28, borderTopRightRadius: 28,
                 padding: 24, paddingBottom: 36, maxHeight: SH * 0.9 }}>
                 {/* Drag handle */}
-                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)",
+                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: appearance.color("#EDE7E3","backgroundColor"),
                   alignSelf: "center", marginBottom: 20 }} />
 
                 <Row style={{ justifyContent: "space-between", marginBottom: 20 }}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "800" }}>Log Your Sleep 🌙</Text>
+                  <Text style={{ color: appearance.color("#29272B","color"), fontSize: 20, fontWeight: "800" }}>Log Your Sleep 🌙</Text>
                   <TouchableOpacity onPress={onClose}>
-                    <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 22 }}>✕</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 22 }}>✕</Text>
                   </TouchableOpacity>
                 </Row>
 
@@ -278,26 +284,26 @@ function LogSleepModal({ visible, existing, onClose }) {
                   <TimeInput label="What time did you wake up?"    icon="☀️" value={wakeTime} onChange={setWakeTime} />
 
                   {/* Live duration */}
-                  <View style={{ backgroundColor: "rgba(255,107,53,0.12)", borderRadius: 12, padding: 14,
-                    alignItems: "center", marginBottom: 20, borderWidth: 1, borderColor: "rgba(255,107,53,0.25)" }}>
-                    <Text style={{ color: ROSE, fontSize: 28, fontWeight: "800" }}>
+                  <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderRadius: 12, padding: 14,
+                    alignItems: "center", marginBottom: 20, borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.25)","borderColor") }}>
+                    <Text style={{ color: appearance.colors.accentText, fontSize: 28, fontWeight: "800" }}>
                       💤 {duration > 0 ? fmtSleepDur(duration) : "--"}
                     </Text>
-                    <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, marginTop: 2 }}>Duration</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 2 }}>Duration</Text>
                   </View>
 
                   {/* Quality selector */}
-                  <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, fontWeight: "600", marginBottom: 10 }}>
+                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600", marginBottom: 10 }}>
                     How do you feel?
                   </Text>
                   <Row style={{ gap: 8, marginBottom: 20 }}>
                     {QUALITIES.map(q => (
                       <TouchableOpacity key={q.id} onPress={() => { setQuality(q.id); setOverrideQ(true); }}
                         style={{ flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 12,
-                          backgroundColor: quality === q.id ? "rgba(255,107,53,0.15)" : "#1E2837",
-                          borderWidth: 1.5, borderColor: quality === q.id ? ROSE : "rgba(255,255,255,0.1)" }}>
+                          backgroundColor: quality === q.id ? appearance.color("rgba(255,107,53,0.15)","backgroundColor") : appearance.color("#FFF0E8","backgroundColor"),
+                          borderWidth: 1.5, borderColor: quality === q.id ? ROSE : appearance.color("#EDE7E3","borderColor") }}>
                         <Text style={{ fontSize: 20 }}>{q.emoji}</Text>
-                        <Text style={{ color: quality === q.id ? ROSE : "rgba(255,255,255,0.45)", fontSize: 11,
+                        <Text style={{ color: quality === q.id ? ROSE : appearance.color("#777278","color"), fontSize: 11,
                           fontWeight: "700", marginTop: 3 }}>{q.label}</Text>
                       </TouchableOpacity>
                     ))}
@@ -305,11 +311,11 @@ function LogSleepModal({ visible, existing, onClose }) {
 
                   {/* Notes */}
                   <TextInput
-                    style={{ backgroundColor: "#1E2837", borderRadius: 12, padding: 14,
-                      color: "#FFFFFF", fontSize: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
+                    style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 14,
+                      color: appearance.color("#29272B","color"), fontSize: 14, borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
                       minHeight: 72, textAlignVertical: "top", marginBottom: 20 }}
                     placeholder="Any notes? e.g. 'Woke up at 3am...'"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor={appearance.color("#777278","color")}
                     value={notes}
                     onChangeText={setNotes}
                     multiline
@@ -319,7 +325,7 @@ function LogSleepModal({ visible, existing, onClose }) {
                     style={{ backgroundColor: ROSE, borderRadius: 14, padding: 16,
                       alignItems: "center", marginBottom: 8,
                       shadowColor: ROSE, shadowRadius: 12, shadowOpacity: 0.35, shadowOffset: { width: 0, height: 4 } }}>
-                    <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>Save Sleep Log 🌙</Text>
+                    <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>Save Sleep Log 🌙</Text>
                   </TouchableOpacity>
                 </ScrollView>
               </View>
@@ -333,6 +339,7 @@ function LogSleepModal({ visible, existing, onClose }) {
 
 // Weekly sleep bar chart (SVG)
 function SleepChart({ history, onBarPress }) {
+  const appearance = useAppearance();
   const days  = lastNDays(7);
   const DAY_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const W     = SW - 32;
@@ -345,15 +352,15 @@ function SleepChart({ history, onBarPress }) {
   const goalY  = PAD_T + chartH * (1 - SLEEP_GOAL / maxH);
 
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 8, overflow: "hidden" }}>
+    <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, padding: 8, overflow: "hidden" }}>
       <Svg width={W} height={H}>
         {/* Y-axis labels */}
         {[0, 3, 6, 9].map(h => {
           const y = PAD_T + chartH * (1 - h / maxH);
           return (
             <React.Fragment key={h}>
-              <SvgText x={PAD_L - 4} y={y + 4} textAnchor="end" fill={C.grey} fontSize={9}>{h}</SvgText>
-              <Path d={`M${PAD_L},${y} H${W - PAD_R}`} stroke={C.cardLight} strokeWidth={0.5} />
+              <SvgText x={PAD_L - 4} y={y + 4} textAnchor="end" fill={appearance.colors.grey} fontSize={9}>{h}</SvgText>
+              <Path d={`M${PAD_L},${y} H${W - PAD_R}`} stroke={appearance.colors.cardLight} strokeWidth={0.5} />
             </React.Fragment>
           );
         })}
@@ -377,10 +384,10 @@ function SleepChart({ history, onBarPress }) {
           return (
             <React.Fragment key={date}>
               <Rect x={x} y={y} width={barW} height={barH}
-                fill={hrs > 0 ? color : C.cardLight} rx={4}
+                fill={hrs > 0 ? color : appearance.colors.cardLight} rx={4}
                 onPress={() => onBarPress && onBarPress(entry || { date, duration: 0 })}
               />
-              <SvgText x={x + barW / 2} y={H - 4} textAnchor="middle" fill={C.grey} fontSize={9}>
+              <SvgText x={x + barW / 2} y={H - 4} textAnchor="middle" fill={appearance.colors.grey} fontSize={9}>
                 {lbl}
               </SvgText>
             </React.Fragment>
@@ -392,6 +399,7 @@ function SleepChart({ history, onBarPress }) {
 }
 
 export function SleepScreen({ navigation }) {
+  const appearance = useAppearance();
   const { todaySleep, sleepHistory } = useContext(Ctx);
   const { theme } = useTheme();
   const [showLog,    setShowLog]    = useState(false);
@@ -413,10 +421,10 @@ export function SleepScreen({ navigation }) {
   function alertConfig(sleep) {
     if (!sleep) return null;
     const h = sleep.duration;
-    if (h < 5)  return { emoji:"😟", title:"You need more rest!", body:`Only ${fmtSleepDur(h)} sleep detected. Sleep deprivation slows metabolism and increases cravings. Aim for 7-9 hours.\n\n💡 Tip: Try sleeping 30 mins earlier tonight.`, bg:"rgba(239,68,68,0.12)", border:"rgba(239,68,68,0.35)", text:"#EF4444" };
-    if (h < 6)  return { emoji:"😐", title:"Almost there!", body:`${fmtSleepDur(h)} is decent but your body repairs muscle and burns fat during deep sleep. Try to get 1 more hour tonight.`, bg:"rgba(245,158,11,0.12)", border:"rgba(245,158,11,0.35)", text:"#F59E0B" };
-    if (h <= 8) return { emoji:"😊", title:"Great sleep last night!", body:`${fmtSleepDur(h)} of rest means your body is recovering well. Your muscles are repairing and your metabolism is optimized!`, bg:"rgba(16,185,129,0.12)", border:"rgba(16,185,129,0.35)", text:"#10B981" };
-    return { emoji:"🌟", title:"Outstanding rest!", body:`${fmtSleepDur(h)} of sleep is excellent! You're fully recovered and ready to crush today's workout. Peak performance mode activated! 💪`, bg:"rgba(255,107,53,0.12)", border:"rgba(255,107,53,0.35)", text:ROSE };
+    if (h < 5)  return { emoji:"😟", title:"You need more rest!", body:`Only ${fmtSleepDur(h)} sleep detected. Sleep deprivation slows metabolism and increases cravings. Aim for 7-9 hours.\n\n💡 Tip: Try sleeping 30 mins earlier tonight.`, bg:appearance.color("rgba(239,68,68,0.12)","backgroundColor"), border:"rgba(239,68,68,0.35)", text:appearance.color("#EF4444","color") };
+    if (h < 6)  return { emoji:"😐", title:"Almost there!", body:`${fmtSleepDur(h)} is decent but your body repairs muscle and burns fat during deep sleep. Try to get 1 more hour tonight.`, bg:appearance.color("rgba(245,158,11,0.12)","backgroundColor"), border:"rgba(245,158,11,0.35)", text:appearance.color("#F59E0B","color") };
+    if (h <= 8) return { emoji:"😊", title:"Great sleep last night!", body:`${fmtSleepDur(h)} of rest means your body is recovering well. Your muscles are repairing and your metabolism is optimized!`, bg:appearance.color("rgba(16,185,129,0.12)","backgroundColor"), border:"rgba(16,185,129,0.35)", text:appearance.color("#256B28","color") };
+    return { emoji:"🌟", title:"Outstanding rest!", body:`${fmtSleepDur(h)} of sleep is excellent! You're fully recovered and ready to crush today's workout. Peak performance mode activated! 💪`, bg:appearance.color("rgba(255,107,53,0.12)","backgroundColor"), border:"rgba(255,107,53,0.35)", text:ROSE };
   }
   const alert = alertConfig(todaySleep);
 
@@ -427,7 +435,7 @@ export function SleepScreen({ navigation }) {
   }));
 
   return (
-    <SafeAreaView style={S.screen}>
+    <SafeAreaView style={appearance.styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
 
         {/* Header */}
@@ -435,7 +443,7 @@ export function SleepScreen({ navigation }) {
           <View>
             <TouchableOpacity onPress={() => navigation.navigate("Home")}
               style={{ flexDirection: "row", alignItems: "center", marginBottom: 8, gap: 4 }}>
-              <Text style={{ color: ROSE, fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
+              <Text style={{ color: appearance.colors.accentText, fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
             </TouchableOpacity>
             <Text style={{ color: theme.text, fontSize: 24, fontWeight: "800", letterSpacing: -0.5 }}>
               Sleep Tracker 🌙
@@ -444,63 +452,63 @@ export function SleepScreen({ navigation }) {
               Track your rest, fuel your best
             </Text>
           </View>
-          <Image source={require("../../assets/Enhanced_Logo.PNG")} style={{ width: 80, height: 40, resizeMode: "contain" }} />
+          <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 80, height: 40, resizeMode: "contain" }} />
         </View>
 
         {/* Today's sleep card */}
         <View style={{ marginHorizontal: 16, marginBottom: 12 }}>
           {!todaySleep ? (
-            <View style={[S.card, { alignItems: "center", paddingVertical: 32 }]}>
+            <View style={[appearance.styles.card, { alignItems: "center", paddingVertical: 32 }]}>
               <Text style={{ fontSize: 44, marginBottom: 12 }}>🌙</Text>
-              <Text style={{ color: C.text, fontWeight: "700", fontSize: 17, marginBottom: 6 }}>
+              <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 17, marginBottom: 6 }}>
                 No sleep logged yet
               </Text>
-              <Text style={{ color: C.grey, fontSize: 14, textAlign: "center", marginBottom: 20 }}>
+              <Text style={{ color: appearance.colors.grey, fontSize: 14, textAlign: "center", marginBottom: 20 }}>
                 How did you sleep last night?
               </Text>
               <TouchableOpacity onPress={() => setShowLog(true)} activeOpacity={0.85}
                 style={{ backgroundColor: ROSE, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 13,
                   shadowColor: ROSE, shadowRadius: 10, shadowOpacity: 0.3, shadowOffset: { width: 0, height: 3 } }}>
-                <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>+ Log Last Night's Sleep</Text>
+                <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 15 }}>+ Log Last Night's Sleep</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={S.card}>
+            <View style={appearance.styles.card}>
               <Row style={{ justifyContent: "space-between", marginBottom: 16 }}>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>Last Night</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15 }}>Last Night</Text>
                 <TouchableOpacity onPress={() => setShowLog(true)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={{ color: ROSE, fontSize: 13, fontWeight: "600" }}>✏️ Edit</Text>
+                  <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "600" }}>✏️ Edit</Text>
                 </TouchableOpacity>
               </Row>
 
               {/* Big duration */}
-              <Text style={{ color: ROSE, fontSize: 52, fontWeight: "800", textAlign: "center", letterSpacing: -2 }}>
+              <Text style={{ color: appearance.colors.accentText, fontSize: 52, fontWeight: "800", textAlign: "center", letterSpacing: -2 }}>
                 {fmtSleepDur(todaySleep.duration)}
               </Text>
-              <Text style={{ color: C.grey, textAlign: "center", fontSize: 16, marginBottom: 16 }}>
+              <Text style={{ color: appearance.colors.grey, textAlign: "center", fontSize: 16, marginBottom: 16 }}>
                 {sleepQualityEmoji(todaySleep.quality)} {todaySleep.quality.charAt(0).toUpperCase() + todaySleep.quality.slice(1)} Sleep
               </Text>
 
               {/* Bed / Wake */}
               <Row style={{ justifyContent: "space-around", marginBottom: 16 }}>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: C.grey, fontSize: 11, marginBottom: 2 }}>🌙 Bedtime</Text>
-                  <Text style={{ color: C.text, fontWeight: "700", fontSize: 17 }}>{fmt12h(todaySleep.bedTime)}</Text>
+                  <Text style={{ color: appearance.colors.grey, fontSize: 11, marginBottom: 2 }}>🌙 Bedtime</Text>
+                  <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 17 }}>{fmt12h(todaySleep.bedTime)}</Text>
                 </View>
-                <View style={{ width: 1, height: 36, backgroundColor: C.cardLight }} />
+                <View style={{ width: 1, height: 36, backgroundColor: appearance.colors.cardLight }} />
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: C.grey, fontSize: 11, marginBottom: 2 }}>☀️ Wake Up</Text>
-                  <Text style={{ color: C.text, fontWeight: "700", fontSize: 17 }}>{fmt12h(todaySleep.wakeTime)}</Text>
+                  <Text style={{ color: appearance.colors.grey, fontSize: 11, marginBottom: 2 }}>☀️ Wake Up</Text>
+                  <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 17 }}>{fmt12h(todaySleep.wakeTime)}</Text>
                 </View>
               </Row>
 
               {/* Quality bar */}
               <View>
                 <Row style={{ justifyContent: "space-between", marginBottom: 4 }}>
-                  <Text style={{ color: C.greyDim, fontSize: 11 }}>Poor</Text>
-                  <Text style={{ color: C.greyDim, fontSize: 11 }}>Great</Text>
+                  <Text style={{ color: appearance.colors.greyDim, fontSize: 11 }}>Poor</Text>
+                  <Text style={{ color: appearance.colors.greyDim, fontSize: 11 }}>Great</Text>
                 </Row>
-                <View style={{ height: 8, backgroundColor: C.cardLight, borderRadius: 4 }}>
+                <View style={{ height: 8, backgroundColor: appearance.colors.cardLight, borderRadius: 4 }}>
                   <View style={{ height: 8, borderRadius: 4,
                     width: `${Math.min(todaySleep.duration / 9 * 100, 100)}%`,
                     backgroundColor: sleepBarColor(todaySleep.duration) }} />
@@ -518,53 +526,53 @@ export function SleepScreen({ navigation }) {
             <Text style={{ color: alert.text, fontWeight: "800", fontSize: 15, marginBottom: 4 }}>
               {alert.emoji} {alert.title}
             </Text>
-            <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, lineHeight: 19 }}>{alert.body}</Text>
+            <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, lineHeight: 19 }}>{alert.body}</Text>
           </View>
         )}
 
         {/* Weekly chart */}
         <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
-          <Text style={{ color: C.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
+          <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
             This Week 📊
           </Text>
           <SleepChart history={sleepHistory} onBarPress={e => setSelectedBar(e)} />
           {selectedBar && selectedBar.duration > 0 && (
-            <View style={{ backgroundColor: C.cardLight, borderRadius: 10, padding: 10, marginTop: 8,
+            <View style={{ backgroundColor: appearance.colors.cardLight, borderRadius: 10, padding: 10, marginTop: 8,
               flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ color: C.grey, fontSize: 13 }}>{selectedBar.date}</Text>
-              <Text style={{ color: ROSE, fontWeight: "700", fontSize: 14 }}>
+              <Text style={{ color: appearance.colors.grey, fontSize: 13 }}>{selectedBar.date}</Text>
+              <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 14 }}>
                 {fmtSleepDur(selectedBar.duration)}  {sleepQualityEmoji(selectedBar.quality || sleepQuality(selectedBar.duration))}
               </Text>
               <TouchableOpacity onPress={() => setSelectedBar(null)}>
-                <Text style={{ color: C.greyDim }}>✕</Text>
+                <Text style={{ color: appearance.colors.greyDim }}>✕</Text>
               </TouchableOpacity>
             </View>
           )}
           {/* Average */}
-          <Text style={{ color: C.grey, fontSize: 13, textAlign: "center", marginTop: 10 }}>
-            7-day average: <Text style={{ color: ROSE, fontWeight: "700" }}>{avg7}h</Text>
+          <Text style={{ color: appearance.colors.grey, fontSize: 13, textAlign: "center", marginTop: 10 }}>
+            7-day average: <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>{avg7}h</Text>
             {"  "}{avg7 > 0 ? sleepQualityEmoji(sleepQuality(avg7)) : ""}
           </Text>
         </View>
 
         {/* Insights row */}
         <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
-          <Text style={{ color: C.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
+          <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
             Your Sleep Insights 💡
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {[
               { v: `${avg7}h`,    l1: "7-day",   l2: "average",  col: ROSE        },
-              { v: `${best7 > 0 ? fmtSleepDur(best7) : "--"}`, l1: "Best",    l2: "night",    col: "#10B981"   },
-              { v: `${onGoal7}%`, l1: "On-goal", l2: "nights",   col: C.amber     },
-              { v: `${logged7.length}/7`, l1: "Days",   l2: "logged",   col: C.blue      },
+              { v: `${best7 > 0 ? fmtSleepDur(best7) : "--"}`, l1: "Best",    l2: "night",    col: "#4CAF50"   },
+              { v: `${onGoal7}%`, l1: "On-goal", l2: "nights",   col: appearance.colors.amber     },
+              { v: `${logged7.length}/7`, l1: "Days",   l2: "logged",   col: appearance.colors.blue      },
             ].map((s, i) => (
-              <View key={i} style={{ width: 88, backgroundColor: C.card, borderRadius: 14,
+              <View key={i} style={{ width: 88, backgroundColor: appearance.colors.card, borderRadius: 14,
                 padding: 14, alignItems: "center",
                 borderTopWidth: 3, borderTopColor: s.col }}>
                 <Text style={{ color: s.col, fontSize: 20, fontWeight: "800" }}>{s.v}</Text>
-                <Text style={{ color: C.grey, fontSize: 11, marginTop: 2 }}>{s.l1}</Text>
-                <Text style={{ color: C.grey, fontSize: 11 }}>{s.l2}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 11, marginTop: 2 }}>{s.l1}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 11 }}>{s.l2}</Text>
               </View>
             ))}
           </ScrollView>
@@ -572,18 +580,18 @@ export function SleepScreen({ navigation }) {
 
         {/* Sleep Tips */}
         <View style={{ marginBottom: 16 }}>
-          <Text style={{ color: C.text, fontWeight: "700", fontSize: 16,
+          <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 16,
             marginHorizontal: 16, marginBottom: 12 }}>
             Sleep Better Tonight 🌙
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
             {SLEEP_TIPS.map((tip, i) => (
-              <View key={i} style={{ width: 160, backgroundColor: C.card,
+              <View key={i} style={{ width: 160, backgroundColor: appearance.colors.card,
                 borderRadius: 14, padding: 14,
                 borderLeftWidth: 3, borderLeftColor: ROSE_DIM }}>
                 <Text style={{ fontSize: 24, marginBottom: 8 }}>{tip.icon}</Text>
-                <Text style={{ color: C.text, fontSize: 13, lineHeight: 18 }}>{tip.text}</Text>
+                <Text style={{ color: appearance.colors.text, fontSize: 13, lineHeight: 18 }}>{tip.text}</Text>
               </View>
             ))}
           </ScrollView>
@@ -591,10 +599,10 @@ export function SleepScreen({ navigation }) {
 
         {/* Sleep History */}
         <View style={{ marginHorizontal: 16 }}>
-          <Text style={{ color: C.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
+          <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>
             Sleep History 📅
           </Text>
-          <View style={{ backgroundColor: C.card, borderRadius: 16, overflow: "hidden" }}>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, overflow: "hidden" }}>
             {hist14.map(({ date, entry }, i) => {
               const d = new Date(date + "T12:00:00");
               const dayLbl = d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
@@ -603,17 +611,17 @@ export function SleepScreen({ navigation }) {
                   flexDirection: "row", alignItems: "center", paddingVertical: 13,
                   paddingHorizontal: 14,
                   borderBottomWidth: i < hist14.length - 1 ? StyleSheet.hairlineWidth : 0,
-                  borderBottomColor: C.cardLight,
+                  borderBottomColor: appearance.colors.cardLight,
                 }}>
-                  <Text style={{ color: C.grey, fontSize: 12, width: 90 }}>{dayLbl}</Text>
-                  <Text style={{ color: entry ? ROSE : C.greyDim, fontWeight: "700",
+                  <Text style={{ color: appearance.colors.grey, fontSize: 12, width: 90 }}>{dayLbl}</Text>
+                  <Text style={{ color: entry ? ROSE : appearance.colors.greyDim, fontWeight: "700",
                     fontSize: 13, width: 56 }}>
                     {entry ? fmtSleepDur(entry.duration) : "—"}
                   </Text>
                   <Text style={{ fontSize: 16, width: 28 }}>
                     {entry ? sleepQualityEmoji(entry.quality) : ""}
                   </Text>
-                  <Text style={{ color: C.greyDim, fontSize: 11, flex: 1, textAlign: "right" }}>
+                  <Text style={{ color: appearance.colors.greyDim, fontSize: 11, flex: 1, textAlign: "right" }}>
                     {entry ? `${fmt12h(entry.bedTime)} → ${fmt12h(entry.wakeTime)}` : "Not logged"}
                   </Text>
                 </View>
@@ -634,150 +642,35 @@ export function SleepScreen({ navigation }) {
 
 // ─── EXERCISE CARD ────────────────────────────────────────────────────────────
 export function ExerciseCard({ exercise, onPress }) {
+  const appearance = useAppearance();
   return (
     <TouchableOpacity onPress={() => onPress(exercise)} activeOpacity={0.88}
-      style={{ backgroundColor: "#111827", borderRadius: 18, overflow: "hidden", marginBottom: 16,
-        borderWidth: 0.5, borderColor: "rgba(255,255,255,0.08)" }}>
+      style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 18, overflow: "hidden", marginBottom: 16,
+        borderWidth: 0.5, borderColor: appearance.color("#EDE7E3","borderColor") }}>
       {/* Emoji header */}
-      <View style={{ height: 120, backgroundColor: "#1E2837", alignItems: "center", justifyContent: "center" }}>
+      <View style={{ height: 120, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontSize: 56 }}>{exercise.emoji || "💪"}</Text>
       </View>
       <View style={{ padding: 16 }}>
         {/* Title + category badge */}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "800" }}>{exercise.title}</Text>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 18, fontWeight: "800" }}>{exercise.title}</Text>
           <View style={{ backgroundColor: ROSE, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "700" }}>{exercise.category}</Text>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 12, fontWeight: "700" }}>{exercise.category}</Text>
           </View>
         </View>
         {/* Instructions */}
-        <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, lineHeight: 20, marginBottom: 12 }}>{exercise.instructions}</Text>
+        <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, lineHeight: 20, marginBottom: 12 }}>{exercise.instructions}</Text>
         {/* Coach TinaBarks Tip */}
-        <View style={{ backgroundColor: "rgba(255,107,53,0.15)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,107,53,0.3)", overflow: "hidden" }}>
+        <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.15)","backgroundColor"), borderRadius: 12, borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.3)","borderColor"), overflow: "hidden" }}>
           <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
-            <Text style={{ color: ROSE, fontSize: 12, fontWeight: "800", marginBottom: 4 }}>
+            <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "800", marginBottom: 4 }}>
               💪 Coach TinaBarks Tip:
             </Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 13, lineHeight: 19 }}>{exercise.coachTip}</Text>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 13, lineHeight: 19 }}>{exercise.coachTip}</Text>
           </View>
         </View>
       </View>
     </TouchableOpacity>
-  );
-}
-
-// ─── VIDEO LIBRARY DATA ───────────────────────────────────────────────────────
-
-// ─── VIDEO SCREEN ─────────────────────────────────────────────────────────────
-export function VideoScreen({ navigation, trainSubBar }) {
-  const [activeCat, setActiveCat] = useState("all");
-
-  const filtered = activeCat === "all"
-    ? VIDEO_LIBRARY
-    : VIDEO_LIBRARY.filter(v => v.category === activeCat);
-
-  const openVideo = (videoId) => {
-    Linking.openURL(`https://www.youtube.com/watch?v=${videoId}`);
-  };
-
-  return (
-    <SafeAreaView style={S.screen}>
-      {trainSubBar || null}
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-
-        {/* Header */}
-        <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "800" }}>Workout Videos</Text>
-          <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, marginTop: 4 }}>
-            Curated from the world's top fitness channels
-          </Text>
-        </View>
-
-        {/* Category filter pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingRight: 24, gap: 8 }}
-          style={{ marginBottom: 16 }}>
-          {[
-            { id: "all",       label: "All"           },
-            { id: "belly_fat", label: "🔥 Belly Fat"  },
-            { id: "tone",      label: "💪 Toning"     },
-            { id: "recovery",  label: "😴 Recovery"   },
-          ].map(f => (
-            <TouchableOpacity key={f.id} onPress={() => setActiveCat(f.id)}
-              style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                backgroundColor: activeCat === f.id ? ROSE : "#1E2837",
-                borderWidth: 1, borderColor: activeCat === f.id ? ROSE : "rgba(255,255,255,0.12)" }}>
-              <Text style={{ color: activeCat === f.id ? "#FFF" : "rgba(255,255,255,0.55)",
-                fontWeight: "600", fontSize: 12 }}>{f.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* Video cards */}
-        <View style={{ paddingHorizontal: 16 }}>
-          {filtered.map(video => {
-            const catMeta = VIDEO_CAT_META[video.category];
-            return (
-              <TouchableOpacity key={video.id} activeOpacity={0.85}
-                onPress={() => openVideo(video.id)}
-                style={{ backgroundColor: "#111827", borderRadius: 16, marginBottom: 14, overflow: "hidden" }}>
-                {/* Thumbnail */}
-                <View style={{ width: "100%", height: 180, position: "relative" }}>
-                  <Image
-                    source={{ uri: `https://img.youtube.com/vi/${video.id}/maxresdefault.jpg` }}
-                    style={{ width: "100%", height: 180, resizeMode: "cover" }}
-                  />
-                  {/* Play button overlay */}
-                  <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-                    alignItems: "center", justifyContent: "center" }}>
-                    <View style={{ width: 50, height: 50, borderRadius: 25,
-                      backgroundColor: "rgba(255,107,53,0.9)", alignItems: "center", justifyContent: "center" }}>
-                      <Text style={{ color: "#FFF", fontSize: 20 }}>▶</Text>
-                    </View>
-                  </View>
-                  {/* Duration badge top-right */}
-                  <View style={{ position: "absolute", top: 10, right: 10,
-                    backgroundColor: "rgba(0,0,0,0.75)", borderRadius: 6,
-                    paddingHorizontal: 7, paddingVertical: 3 }}>
-                    <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "700" }}>{video.duration}</Text>
-                  </View>
-                  {/* Category badge top-left */}
-                  <View style={{ position: "absolute", top: 10, left: 10,
-                    backgroundColor: catMeta.color + "DD", borderRadius: 8,
-                    paddingHorizontal: 8, paddingVertical: 3 }}>
-                    <Text style={{ color: "#FFF", fontSize: 10, fontWeight: "700" }}>{catMeta.label}</Text>
-                  </View>
-                </View>
-                {/* Card body */}
-                <View style={{ padding: 12 }}>
-                  <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14, marginBottom: 4 }}>
-                    {video.title}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View>
-                      <Text style={{ color: ROSE, fontSize: 12, fontWeight: "600" }}>{video.channel}</Text>
-                      <Text style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, marginTop: 2 }}>{video.views}</Text>
-                    </View>
-                    <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 10 }}>Opens in YouTube</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Premium note banner */}
-        <View style={{ marginHorizontal: 16, marginTop: 4, backgroundColor: "rgba(255,107,53,0.1)",
-          borderRadius: 12, padding: 14 }}>
-          <Text style={{ color: ROSE, fontWeight: "700", fontSize: 13, textAlign: "center", marginBottom: 6 }}>
-            🎬 Coach TinaBarks' exclusive workout videos coming soon!
-          </Text>
-          <Text style={{ color: "#FFFFFF", fontSize: 11, textAlign: "center", lineHeight: 17 }}>
-            These are the world's best fitness videos while we prepare something even better for you.
-          </Text>
-        </View>
-
-      </ScrollView>
-    </SafeAreaView>
   );
 }

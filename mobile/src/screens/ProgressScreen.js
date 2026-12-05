@@ -1,3 +1,6 @@
+import { useAppearance } from "../contexts/AppearanceContext";
+import { workoutSeconds, formatWorkoutDuration } from "../utils/workoutMetrics";
+import { lastNDays } from "../utils/mealPlan";
 import React, { useState, useContext, useEffect } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Dimensions, Image, Modal, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,7 +10,7 @@ import { ROSE, C, SH, SW } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { Card, Row, Spacer } from "../components/shared";
 import { getAllWorkoutSessions, filterSessionsByRange, getFavouriteType, calcStreak, calcPersonalBests, calcTrend, getWorkoutTypeColor, getWorkoutEmoji, groupByMonth } from "../utils/workoutProgress";
-import { calcTargets, todayKey, lastNDays } from "../utils/calculations";
+import { calcTargets, todayKey } from "../utils/calculations";
 import { supabase } from "../lib/supabase";
 
 // ─── PROGRESS SCREEN CHART CONSTANTS ─────────────────────────────────────────
@@ -18,23 +21,23 @@ const SCREEN_HEIGHT = Dimensions.get("window").height;
 
 // ─── CALENDAR COLOUR SYSTEM ───────────────────────────────────────────────────
 const CAL_COLORS = {
-  rest:         "#111827",
+  rest:         "#FFFFFF",
   light:        "rgba(255,107,53,0.2)",
   moderate:     "rgba(255,107,53,0.4)",
   good:         "rgba(255,107,53,0.7)",
-  intense:      "#FF6B35",
-  restText:     "rgba(255,255,255,0.5)",
+  intense:      "#FF5A1F",
+  restText:     "#EDE7E3",
   activeText:   "#FFFFFF",
   todayText:    "#FFFFFF",
-  today:        "#FF6B35",
-  headerBg:     "#111827",
+  today:        "#FF5A1F",
+  headerBg:     "#FFFFFF",
   headerText:   "#FFFFFF",
-  headerAccent: "#FF6B35",
-  gridBorder:   "rgba(255,255,255,0.06)",
-  weekdayLabel: "rgba(255,255,255,0.5)",
-  detailBg:     "#111827",
-  detailBorder: "#FF6B35",
-  detailHeader: "#111827",
+  headerAccent: "#FF5A1F",
+  gridBorder:   "#EDE7E3",
+  weekdayLabel: "#EDE7E3",
+  detailBg:     "#FFFFFF",
+  detailBorder: "#FF5A1F",
+  detailHeader: "#FFFFFF",
 };
 
 function getCalorieBg(cal) {
@@ -75,14 +78,15 @@ export function RangeSelector({ range, onChange, theme }) {
 
 // ─── SUMMARY STATS ROW ────────────────────────────────────────────────────────
 export function SummaryStatsRow({ sessions, theme }) {
+  const appearance = useAppearance();
   const totalCal  = sessions.reduce((s, x) => s + (x.caloriesBurned || 0), 0);
   const totalKm   = sessions.reduce((s, x) => s + (x.distance_km || 0), 0);
-  const totalMins = sessions.reduce((s, x) => s + (x.durationMin || Math.round((x.duration_sec || 0) / 60)), 0);
+  const totalMins = sessions.reduce((s, x) => s + (workoutSeconds(x) / 60), 0);
   const stats = [
-    { label: "Sessions", value: sessions.length,      unit: "",    emoji: "💪", color: "#F43F8E" },
-    { label: "Calories",  value: Math.round(totalCal), unit: "cal", emoji: "🔥", color: "#F59E0B" },
-    { label: "Distance",  value: totalKm.toFixed(1),   unit: "km",  emoji: "📍", color: "#10B981" },
-    { label: "Minutes",   value: totalMins,             unit: "min", emoji: "⏱", color: "#3B82F6" },
+    { label: "Sessions", value: sessions.length,      unit: "",    emoji: "💪", color: appearance.color("#A83208","color") },
+    { label: "Calories",  value: Math.round(totalCal), unit: "cal", emoji: "🔥", color: appearance.color("#F59E0B","color") },
+    { label: "Distance",  value: totalKm.toFixed(1),   unit: "km",  emoji: "📍", color: appearance.color("#256B28","color") },
+    { label: "Minutes",   value: totalMins,             unit: "min", emoji: "⏱", color: appearance.color("#12666E","color") },
   ];
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
@@ -105,20 +109,21 @@ export function SummaryStatsRow({ sessions, theme }) {
 // ─── MAIN BAR CHART ───────────────────────────────────────────────────────────
 // ─── BAR TOOLTIP ─────────────────────────────────────────────────────────────
 export function BarTooltip({ bar, x, theme }) {
+  const appearance = useAppearance();
   if (!bar) return null;
   const totalCal = (bar.sessions || []).reduce((s, x) => s + (x.caloriesBurned || 0), 0);
   const totalKm  = (bar.sessions || []).reduce((s, x) => s + (x.distance_km   || 0), 0);
-  const totalMin = (bar.sessions || []).reduce((s, x) => s + (x.durationMin   || Math.round((x.duration_sec || 0) / 60)), 0);
+  const totalMin = (bar.sessions || []).reduce((s, x) => s + (workoutSeconds(x) / 60), 0);
   const left     = Math.max(8, Math.min(x - 90, CHART_W - 200));
   return (
     <View style={{ position: "absolute", top: 0, left: left, width: 185,
       backgroundColor: theme.card, borderRadius: 14, padding: 12,
       borderWidth: 1.5, borderColor: ROSE,
       shadowColor: ROSE, shadowOpacity: 0.2, shadowRadius: 8, elevation: 6, zIndex: 999 }}>
-      <Text style={{ fontSize: 13, fontWeight: "700", color: ROSE, marginBottom: 6 }}>
+      <Text style={{ fontSize: 13, fontWeight: "700", color: appearance.colors.accentText, marginBottom: 6 }}>
         📅 {bar.fullDate || bar.label}
       </Text>
-      <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.06)", marginBottom: 6 }} />
+      <View style={{ height: 1, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), marginBottom: 6 }} />
       {(bar.sessions || []).length === 0 ? (
         <Text style={{ fontSize: 12, color: theme.textSub, fontStyle: "italic" }}>Rest day 😴</Text>
       ) : (
@@ -132,7 +137,7 @@ export function BarTooltip({ bar, x, theme }) {
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: getWorkoutTypeColor(s.name) }} />
               <Text style={{ fontSize: 11, color: theme.text, flex: 1 }}>{s.name} · {s.caloriesBurned || 0}cal</Text>
               {s.integrityScore > 0 && (
-                <Text style={{ fontSize: 10, color: s.verified ? "#10B981" : "#F59E0B" }}>
+                <Text style={{ fontSize: 10, color: s.verified ? appearance.color("#256B28","color") : appearance.color("#F59E0B","color") }}>
                   {s.verified ? "✅" : "⚠️"}{s.integrityScore}
                 </Text>
               )}
@@ -149,6 +154,7 @@ export function BarTooltip({ bar, x, theme }) {
 
 // ─── MAIN BAR CHART ───────────────────────────────────────────────────────────
 export function MainBarChart({ sessions, range, theme }) {
+  const appearance = useAppearance();
   const [selectedBar, setSelectedBar] = useState(null);
 
   let bars = [];
@@ -279,7 +285,7 @@ export function MainBarChart({ sessions, range, theme }) {
             <TouchableOpacity key={i}
               onPress={() => setSelectedBar(selectedBar?.index === i ? null : { ...bar, index: i, x: i * (BAR_W + 4) + BAR_W / 2 + 2 })}
               style={{ flex: 1, alignItems: "center", padding: 4, borderRadius: 8,
-                backgroundColor: selectedBar?.index === i ? "#FFF5F7" : "transparent" }}>
+                backgroundColor: selectedBar?.index === i ? appearance.color("#FFF5F7","backgroundColor") : "transparent" }}>
               <Text style={{ fontSize: 9, color: bar.isToday ? ROSE : theme.textSub,
                 fontWeight: bar.isToday ? "700" : "400", textAlign: "center" }}>
                 {new Date(bar.date).getDate()}
@@ -294,7 +300,7 @@ export function MainBarChart({ sessions, range, theme }) {
         const bestBar = [...bars].sort((a, b) => b.value - a.value)[0];
         if (!bestBar || bestBar.value === 0) return null;
         return (
-          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#FFF5F7",
+          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: appearance.color("#FFF5F7","backgroundColor"),
             borderRadius: 10, padding: 10, marginTop: 8, gap: 8 }}>
             <Text style={{ fontSize: 18 }}>🏆</Text>
             <Text style={{ fontSize: 12, color: theme.text, flex: 1 }}>
@@ -306,7 +312,7 @@ export function MainBarChart({ sessions, range, theme }) {
       })()}
 
       <View style={{ flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 8 }}>
-        {[{ color: ROSE, label: "Calories burned" }, { color: ROSE, label: "• = session logged" }].map(item => (
+        {[{ color: appearance.colors.accentText, label: "Calories burned" }, { color: appearance.colors.accentText, label: "• = session logged" }].map(item => (
           <View key={item.label} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.color }} />
             <Text style={{ fontSize: 10, color: theme.textSub }}>{item.label}</Text>
@@ -320,12 +326,13 @@ export function MainBarChart({ sessions, range, theme }) {
 
 // ─── BEST DAY CALLOUT ─────────────────────────────────────────────────────────
 export function BestDayCallout({ calByDate, theme }) {
+  const appearance = useAppearance();
   const entries = Object.entries(calByDate);
   if (!entries.length) return null;
   const [bestDate, bestCal] = entries.sort((a, b) => b[1] - a[1])[0];
   const dateStr = new Date(bestDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#FFF5F7",
+    <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: appearance.color("#FFF5F7","backgroundColor"),
       borderRadius: 12, padding: 12, marginTop: 12, gap: 10 }}>
       <Text style={{ fontSize: 28 }}>🏆</Text>
       <View style={{ flex: 1 }}>
@@ -340,21 +347,22 @@ export function BestDayCallout({ calByDate, theme }) {
 // ─── FITNESS CALENDAR ─────────────────────────────────────────────────────────
 
 export function CalendarHeader({ monthName, monthStats, onPrev, onNext, isCurrentMonth, onTitlePress }) {
+  const appearance = useAppearance();
   return (
     <View style={{ backgroundColor: CAL_COLORS.headerBg, borderRadius: 20, padding: 20, marginBottom: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
         <TouchableOpacity onPress={onPrev}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF15", alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "600" }}>‹</Text>
+          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: appearance.color("#FFFFFF15","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 22, fontWeight: "600" }}>‹</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={onTitlePress} style={{ alignItems: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "800", letterSpacing: -0.5 }}>{monthName}</Text>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 22, fontWeight: "800", letterSpacing: -0.5 }}>{monthName}</Text>
           <Text style={{ color: CAL_COLORS.headerAccent, fontSize: 11, marginTop: 2 }}>tap to jump to any month</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={onNext} activeOpacity={isCurrentMonth ? 1 : 0.7}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: isCurrentMonth ? "transparent" : "#FFFFFF15",
+          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: isCurrentMonth ? "transparent" : appearance.color("#FFFFFF15","backgroundColor"),
             alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: isCurrentMonth ? "#FFFFFF30" : "#FFFFFF", fontSize: 22, fontWeight: "600" }}>›</Text>
+          <Text style={{ color: isCurrentMonth ? appearance.color("#29272B","onAccent") : appearance.color("#29272B","color"), fontSize: 22, fontWeight: "600" }}>›</Text>
         </TouchableOpacity>
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -366,8 +374,8 @@ export function CalendarHeader({ monthName, monthStats, onPrev, onNext, isCurren
         ].map(stat => (
           <View key={stat.label} style={{ alignItems: "center" }}>
             <Text style={{ fontSize: 16 }}>{stat.emoji}</Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "800", marginTop: 4 }}>{stat.value}</Text>
-            <Text style={{ color: "#FFFFFF80", fontSize: 10, marginTop: 2 }}>{stat.label}</Text>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "800", marginTop: 4 }}>{stat.value}</Text>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 10, marginTop: 2 }}>{stat.label}</Text>
           </View>
         ))}
       </View>
@@ -376,6 +384,7 @@ export function CalendarHeader({ monthName, monthStats, onPrev, onNext, isCurren
 }
 
 export function CalendarGrid({ year, month, sessionMap, bestDayKey, selectedDay, onDayPress, theme }) {
+  const appearance = useAppearance();
   const today     = new Date();
   const todayKey  = today.toISOString().substring(0, 10);
   const firstDay  = new Date(year, month, 1);
@@ -408,7 +417,7 @@ export function CalendarGrid({ year, month, sessionMap, bestDayKey, selectedDay,
         {DAYS.map(day => (
           <View key={day} style={{ width: CELL, alignItems: "center" }}>
             <Text style={{ fontSize: 11, fontWeight: "600",
-              color: day === "Sat" || day === "Sun" ? "rgba(255,107,53,0.7)" : CAL_COLORS.weekdayLabel }}>
+              color: day === "Sat" || day === "Sun" ? appearance.color("rgba(255,107,53,0.7)","color") : CAL_COLORS.weekdayLabel }}>
               {day}
             </Text>
           </View>
@@ -421,11 +430,11 @@ export function CalendarGrid({ year, month, sessionMap, bestDayKey, selectedDay,
           const totalCal = cell.sessions.reduce((s, x) => s + (x.caloriesBurned || 0), 0);
           const bgColor  = cell.isFuture ? "transparent" : getCalorieBg(totalCal);
           const emojis   = [...new Set(cell.sessions.map(s => getWorkoutEmoji(s.name)))].slice(0, 2);
-          const cellBg = cell.isToday ? "#FF6B35"
-            : cell.isSelected ? "#1E2837"
-            : cell.sessions.length > 0 ? "#1E2837"
+          const cellBg = cell.isToday ? "#FF5A1F"
+            : cell.isSelected ? "#FFF0E8"
+            : cell.sessions.length > 0 ? "#FFF0E8"
             : cell.isFuture ? "transparent"
-            : "#111827";
+            : "#FFFFFF";
           return (
             <TouchableOpacity key={cell.dateKey}
               onPress={() => !cell.isFuture && onDayPress(cell.dateKey)}
@@ -435,20 +444,20 @@ export function CalendarGrid({ year, month, sessionMap, bestDayKey, selectedDay,
                 flex: 1, borderRadius: 10, backgroundColor: cellBg,
                 alignItems: "center", justifyContent: "center", overflow: "hidden",
                 borderWidth: cell.isBest && !cell.isToday ? 1.5 : 0,
-                borderColor: cell.isBest ? "#F59E0B" : "transparent",
+                borderColor: cell.isBest ? appearance.color("#F59E0B","borderColor") : "transparent",
               }}>
                 <Text style={{
                   fontSize: cell.isToday ? 13 : 12,
                   fontWeight: (cell.isToday || cell.isSelected) ? "800" : "500",
-                  color: cell.isToday ? "#FFFFFF"
-                    : cell.isSelected ? "#FFFFFF"
-                    : cell.isFuture ? "rgba(255,255,255,0.2)"
-                    : cell.sessions.length > 0 ? "#FFFFFF"
-                    : "rgba(255,255,255,0.5)",
+                  color: cell.isToday ? appearance.color("#29272B","onAccent")
+                    : cell.isSelected ? appearance.color("#29272B","onAccent")
+                    : cell.isFuture ? appearance.color("#777278","color")
+                    : cell.sessions.length > 0 ? appearance.color("#29272B","onAccent")
+                    : appearance.color("#777278","color"),
                   lineHeight: 16,
                 }}>{cell.day}</Text>
                 {cell.sessions.length > 0 && !cell.isFuture && !cell.isToday && (
-                  <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: "#FF6B35", marginTop: 2 }} />
+                  <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: appearance.color("#FF5A1F","backgroundColor"), marginTop: 2 }} />
                 )}
                 {cell.isBest && (
                   <View style={{ position: "absolute", top: 2, right: 2 }}>
@@ -465,48 +474,49 @@ export function CalendarGrid({ year, month, sessionMap, bestDayKey, selectedDay,
 }
 
 export function DayDetailPanel({ dateKey, sessions, onClose, theme }) {
+  const appearance = useAppearance();
   const d       = new Date(dateKey + "T12:00:00");
   const dateStr = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const totalCal  = sessions.reduce((s, x) => s + (x.caloriesBurned || 0), 0);
   const totalKm   = sessions.reduce((s, x) => s + (x.distance_km || 0), 0);
-  const totalMins = sessions.reduce((s, x) => s + (x.durationMin || Math.round((x.duration_sec || 0) / 60)), 0);
+  const totalMins = sessions.reduce((s, x) => s + (workoutSeconds(x) / 60), 0);
   const isRest    = sessions.length === 0;
 
   return (
-    <View style={{ backgroundColor: "#111827", borderRadius: 20, marginBottom: 12,
-      borderWidth: 1, borderColor: isRest ? "rgba(255,255,255,0.08)" : "#FF6B35", overflow: "hidden",
-      shadowColor: "#FF6B35", shadowOpacity: isRest ? 0 : 0.15, shadowRadius: 12, elevation: isRest ? 0 : 4 }}>
-      <View style={{ backgroundColor: "#111827",
+    <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, marginBottom: 12,
+      borderWidth: 1, borderColor: isRest ? appearance.color("#EDE7E3","borderColor") : appearance.color("#FF5A1F","borderColor"), overflow: "hidden",
+      shadowColor: appearance.color("#FF5A1F","shadowColor"), shadowOpacity: isRest ? 0 : 0.15, shadowRadius: 12, elevation: isRest ? 0 : 4 }}>
+      <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"),
         padding: 16, flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFFFFF", marginBottom: 2 }}>
+          <Text style={{ fontSize: 14, fontWeight: "800", color: appearance.color("#29272B","color"), marginBottom: 2 }}>
             📅 {dateStr}
           </Text>
           {!isRest && (
-            <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>
+            <Text style={{ fontSize: 13, color: appearance.color("#777278","color") }}>
               {sessions.length} session{sessions.length > 1 ? "s" : ""} · {Math.round(totalCal)} cal
             </Text>
           )}
         </View>
         <TouchableOpacity onPress={onClose}
-          style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.1)",
+          style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: appearance.color("#EDE7E3","backgroundColor"),
             alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 18, lineHeight: 20, fontWeight: "600" }}>×</Text>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 18, lineHeight: 20, fontWeight: "600" }}>×</Text>
         </TouchableOpacity>
       </View>
 
       {isRest ? (
         <View style={{ padding: 20, alignItems: "center" }}>
           <Text style={{ fontSize: 36 }}>😴</Text>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFFFFF", marginTop: 8 }}>Rest Day</Text>
-          <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", marginTop: 4, textAlign: "center", lineHeight: 18 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: appearance.color("#29272B","color"), marginTop: 8 }}>Rest Day</Text>
+          <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 4, textAlign: "center", lineHeight: 18 }}>
             Recovery is part of training.{"\n"}Your body is rebuilding stronger! 💪
           </Text>
         </View>
       ) : (
         <View style={{ padding: 16 }}>
           {sessions.length > 1 && (
-            <View style={{ flexDirection: "row", justifyContent: "space-around", backgroundColor: "#1E2837",
+            <View style={{ flexDirection: "row", justifyContent: "space-around", backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
               borderRadius: 12, padding: 12, marginBottom: 12 }}>
               {[
                 { emoji: "🔥", val: Math.round(totalCal), unit: "cal" },
@@ -515,8 +525,8 @@ export function DayDetailPanel({ dateKey, sessions, onClose, theme }) {
               ].map((s, i) => (
                 <View key={i} style={{ alignItems: "center" }}>
                   <Text style={{ fontSize: 16 }}>{s.emoji}</Text>
-                  <Text style={{ fontSize: 18, fontWeight: "800", color: "#FF6B35", marginTop: 2 }}>
-                    {s.val}<Text style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>{s.unit}</Text>
+                  <Text style={{ fontSize: 18, fontWeight: "800", color: appearance.color("#A83208","color"), marginTop: 2 }}>
+                    {s.val}<Text style={{ fontSize: 11, color: appearance.color("#777278","color") }}>{s.unit}</Text>
                   </Text>
                 </View>
               ))}
@@ -525,36 +535,36 @@ export function DayDetailPanel({ dateKey, sessions, onClose, theme }) {
           {sessions.map((s, i) => {
             const score     = s.integrityScore || 0;
             const statChips = [
-              s.durationMin > 0 ? { icon: "⏱", label: s.durationMin + " min" } : null,
+              workoutSeconds(s) > 0 ? { icon: "⏱", label: formatWorkoutDuration(workoutSeconds(s)) } : null,
               (s.distance_km || 0) > 0 ? { icon: "📍", label: Number(s.distance_km).toFixed(1) + " km" } : null,
               (s.avgSpeed || 0) > 0 ? { icon: "⚡", label: Number(s.avgSpeed).toFixed(1) + " km/h" } : null,
               (s.stepCount || 0) > 0 ? { icon: "👟", label: Number(s.stepCount).toLocaleString() + " steps" } : null,
             ].filter(Boolean);
             return (
-              <View key={i} style={{ borderRadius: 14, backgroundColor: "#1E2837",
+              <View key={i} style={{ borderRadius: 14, backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
                 padding: 14,
                 marginBottom: i < sessions.length - 1 ? 10 : 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: statChips.length > 0 ? 10 : 0 }}>
                   <Text style={{ fontSize: 24, marginRight: 8 }}>{getWorkoutEmoji(s.name)}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, fontWeight: "700", color: "#FFFFFF" }}>{s.name || "Workout"}</Text>
-                    <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: appearance.color("#29272B","color") }}>{s.name || "Workout"}</Text>
+                    <Text style={{ fontSize: 11, color: appearance.color("#777278","color"), marginTop: 1 }}>
                       {s.verified ? "✅ Verified" : "⚠️ Unverified"}{score > 0 ? ` · ${score}/100` : ""}
                     </Text>
                   </View>
-                  <View style={{ backgroundColor: "rgba(255,107,53,0.2)", borderRadius: 10,
+                  <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.2)","backgroundColor"), borderRadius: 10,
                     paddingHorizontal: 12, paddingVertical: 6 }}>
-                    <Text style={{ fontSize: 14, fontWeight: "700", color: "#FF6B35" }}>🔥 {s.caloriesBurned || 0}</Text>
-                    <Text style={{ fontSize: 9, color: "#FF6B35", textAlign: "center" }}>cal</Text>
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: appearance.color("#A83208","color") }}>🔥 {s.caloriesBurned || 0}</Text>
+                    <Text style={{ fontSize: 9, color: appearance.color("#A83208","color"), textAlign: "center" }}>cal</Text>
                   </View>
                 </View>
                 {statChips.length > 0 && (
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {statChips.map((chip, si) => (
-                      <View key={si} style={{ flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.08)",
+                      <View key={si} style={{ flexDirection: "row", alignItems: "center", backgroundColor: appearance.color("#EDE7E3","backgroundColor"),
                         borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, gap: 4 }}>
                         <Text style={{ fontSize: 12 }}>{chip.icon}</Text>
-                        <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.7)", fontWeight: "600" }}>{chip.label}</Text>
+                        <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), fontWeight: "600" }}>{chip.label}</Text>
                       </View>
                     ))}
                   </View>
@@ -601,6 +611,7 @@ export function IntensityLegend({ theme }) {
 }
 
 export function MonthPickerModal({ currentYear, currentMonth, allSessions, onSelect, onClose, theme }) {
+  const appearance = useAppearance();
   const today   = new Date();
   const minYear = allSessions.length > 0 ? parseInt(allSessions[0].date.substring(0, 4)) : today.getFullYear();
   const months  = [];
@@ -616,7 +627,7 @@ export function MonthPickerModal({ currentYear, currentMonth, allSessions, onSel
 
   return (
     <Modal visible={true} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}
+      <TouchableOpacity style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.5)","backgroundColor"), justifyContent: "flex-end" }}
         activeOpacity={1} onPress={onClose}>
         <TouchableOpacity activeOpacity={1}>
           <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
@@ -635,11 +646,11 @@ export function MonthPickerModal({ currentYear, currentMonth, allSessions, onSel
                       paddingHorizontal: 16, borderRadius: 14, marginBottom: 4,
                       backgroundColor: isActive ? CAL_COLORS.headerBg : theme.cardLight }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 16, fontWeight: "700", color: isActive ? "#FFFFFF" : theme.text }}>
+                      <Text style={{ fontSize: 16, fontWeight: "700", color: isActive ? appearance.color("#29272B","onAccent") : theme.text }}>
                         {MN[m.month]} {m.year}
                       </Text>
                       {m.count > 0 && (
-                        <Text style={{ fontSize: 12, color: isActive ? "#FFFFFF80" : theme.textSub, marginTop: 2 }}>
+                        <Text style={{ fontSize: 12, color: isActive ? appearance.color("#29272B","onAccent") : theme.textSub, marginTop: 2 }}>
                           {m.count} session{m.count > 1 ? "s" : ""}
                         </Text>
                       )}
@@ -647,11 +658,11 @@ export function MonthPickerModal({ currentYear, currentMonth, allSessions, onSel
                     <View style={{ flexDirection: "row", gap: 3 }}>
                       {[...Array(Math.min(m.count, 5))].map((_, di) => (
                         <View key={di} style={{ width: 6, height: 6, borderRadius: 3,
-                          backgroundColor: isActive ? "#FFFFFF" : "#E8175D",
+                          backgroundColor: isActive ? appearance.color("#FFFFFF","backgroundColor") : appearance.color("#E8175D","backgroundColor"),
                           opacity: isActive ? 0.8 : 0.4 + di * 0.12 }} />
                       ))}
                     </View>
-                    {isActive && <Text style={{ color: "#FFFFFF", fontSize: 16, marginLeft: 8 }}>✓</Text>}
+                    {isActive && <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, marginLeft: 8 }}>✓</Text>}
                   </TouchableOpacity>
                 );
               })}
@@ -753,11 +764,12 @@ export function FitnessCalendar({ allSessions, theme }) {
 
 // ─── TREND CARD ───────────────────────────────────────────────────────────────
 export function TrendCard({ trend, sessions, theme }) {
+  const appearance = useAppearance();
   const configs = {
-    improving:        { emoji: "📈", label: "Improving!",          message: "Your training is getting stronger — keep it up! 🔥", color: "#10B981", bgColor: "#ECFDF5" },
-    maintaining:      { emoji: "➡️", label: "Maintaining",         message: "Consistent training — ready to push harder? 💪",     color: "#F59E0B", bgColor: "#FFFBEB" },
-    declining:        { emoji: "📉", label: "Needs Attention",      message: "Your workouts have dipped — let's get back on track! 🏃", color: "#F43F8E", bgColor: "#FFF5F7" },
-    not_enough_data:  { emoji: "🌱", label: "Just Getting Started", message: "Log more workouts to see your trend develop! 💪",    color: "#3B82F6", bgColor: "#EFF6FF" },
+    improving:        { emoji: "📈", label: "Improving!",          message: "Your training is getting stronger — keep it up! 🔥", color: appearance.color("#256B28","color"), bgColor: appearance.color("#ECFDF5","bgColor") },
+    maintaining:      { emoji: "➡️", label: "Maintaining",         message: "Consistent training — ready to push harder? 💪",     color: appearance.color("#F59E0B","color"), bgColor: appearance.color("#FFFBEB","bgColor") },
+    declining:        { emoji: "📉", label: "Needs Attention",      message: "Your workouts have dipped — let's get back on track! 🏃", color: appearance.color("#A83208","color"), bgColor: appearance.color("#FFF5F7","bgColor") },
+    not_enough_data:  { emoji: "🌱", label: "Just Getting Started", message: "Log more workouts to see your trend develop! 💪",    color: appearance.color("#12666E","color"), bgColor: appearance.color("#EFF6FF","bgColor") },
   };
   const c = configs[trend] || configs.not_enough_data;
   const consistency = sessions.length > 0
@@ -818,13 +830,14 @@ export function WorkoutTypeBreakdown({ sessions, theme }) {
 
 // ─── PERSONAL BESTS ───────────────────────────────────────────────────────────
 export function PersonalBests({ bests, theme }) {
+  const appearance = useAppearance();
   const cards = [
-    { emoji: "🏃", label: "Longest Run",     value: bests.longestDistance.toFixed(1) + "km", color: "#F43F8E" },
-    { emoji: "⚡", label: "Fastest Speed",   value: bests.fastestSpeed.toFixed(1) + "km/h",  color: "#F59E0B" },
-    { emoji: "🔥", label: "Most Calories",   value: Math.round(bests.mostCalories) + "cal",  color: "#EF4444" },
-    { emoji: "⏱", label: "Longest Session", value: bests.longestDuration + "min",            color: "#3B82F6" },
-    { emoji: "📅", label: "Best Streak",     value: bests.longestStreak + " days",            color: "#FB923C" },
-    { emoji: "🏅", label: "Best Integrity",  value: bests.bestIntegrity + "/100",             color: "#10B981" },
+    { emoji: "🏃", label: "Longest Run",     value: bests.longestDistance.toFixed(1) + "km", color: appearance.color("#A83208","color") },
+    { emoji: "⚡", label: "Fastest Speed",   value: bests.fastestSpeed.toFixed(1) + "km/h",  color: appearance.color("#F59E0B","color") },
+    { emoji: "🔥", label: "Most Calories",   value: Math.round(bests.mostCalories) + "cal",  color: appearance.color("#EF4444","color") },
+    { emoji: "⏱", label: "Longest Session", value: bests.longestDuration + "min",            color: appearance.color("#12666E","color") },
+    { emoji: "📅", label: "Best Streak",     value: bests.longestStreak + " days",            color: appearance.color("#FB923C","color") },
+    { emoji: "🏅", label: "Best Integrity",  value: bests.bestIntegrity + "/100",             color: appearance.color("#256B28","color") },
   ];
   return (
     <View style={{ backgroundColor: theme.card, borderRadius: 20, padding: 16, marginBottom: 16,
@@ -874,13 +887,14 @@ export function PersonalBests({ bests, theme }) {
 
 // ─── SESSION DETAIL SCREEN ───────────────────────────────────────────────────
 export function SessionDetailScreen({ session, onBack, theme }) {
-  const durationMin = session.durationMin || Math.round((session.duration_sec || 0) / 60);
+  const appearance = useAppearance();
+  const durationMin = workoutSeconds(session) / 60;
   const distKm      = session.distance_km ? Number(session.distance_km).toFixed(2) : null;
   const avgSpeed    = session.avgSpeed ? Number(session.avgSpeed).toFixed(1) : null;
   const maxSpeed    = session.maxSpeed ? Number(session.maxSpeed).toFixed(1) : null;
   const steps       = session.stepCount || 0;
   const score       = session.integrityScore || 0;
-  const scoreColor  = score >= 80 ? "#10B981" : score >= 60 ? "#F59E0B" : "#EF4444";
+  const scoreColor  = score >= 80 ? "#4CAF50" : score >= 60 ? "#F59E0B" : "#EF4444";
   const positions   = session.positions || [];
   const hasGPS      = positions.length >= 2;
 
@@ -894,7 +908,7 @@ export function SessionDetailScreen({ session, onBack, theme }) {
   });
 
   const statsCards = [
-    { icon: "⏱", label: "Duration", value: durationMin, unit: "min" },
+    { icon: "⏱", label: "Duration", value: formatWorkoutDuration(workoutSeconds(session)), unit: "min:sec" },
     { icon: "📍", label: "Distance", value: distKm || "—", unit: distKm ? "km" : "" },
     { icon: "🔥", label: "Calories", value: session.caloriesBurned || 0, unit: "cal" },
     { icon: "👟", label: "Steps",    value: steps > 0 ? steps.toLocaleString() : "—", unit: steps > 0 ? "steps" : "" },
@@ -907,10 +921,10 @@ export function SessionDetailScreen({ session, onBack, theme }) {
   function renderMap() {
     if (!hasGPS) {
       return (
-        <View style={{ height: 120, backgroundColor: "#111827", borderRadius: 14,
+        <View style={{ height: 120, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14,
           alignItems: "center", justifyContent: "center", marginTop: 8 }}>
           <Text style={{ fontSize: 28, marginBottom: 6 }}>🏠</Text>
-          <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>Indoor workout — no map available</Text>
+          <Text style={{ color: appearance.color("#777278","color"), fontSize: 13 }}>Indoor workout — no map available</Text>
         </View>
       );
     }
@@ -928,51 +942,51 @@ export function SessionDetailScreen({ session, onBack, theme }) {
     const pts = positions.map(p => `${toX(p.lng)},${toY(p.lat)}`).join(" ");
     const first = positions[0], last = positions[positions.length - 1];
     return (
-      <View style={{ borderRadius: 14, overflow: "hidden", backgroundColor: "#111827", marginTop: 8 }}>
+      <View style={{ borderRadius: 14, overflow: "hidden", backgroundColor: appearance.color("#FFFFFF","backgroundColor"), marginTop: 8 }}>
         <Svg width={W} height={MAP_H}>
-          <Rect width={W} height={MAP_H} fill="#111827" />
-          <Polyline points={pts} fill="none" stroke="#FF6B35" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-          <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={7} fill="#FFFFFF" />
-          <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill="#070B14" fontSize={7} fontWeight="bold">S</SvgText>
-          <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={8} fill="#FF6B35" opacity={0.3} />
-          <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={5} fill="#FF6B35" />
-          <SvgText x={toX(last.lng)} y={toY(last.lat) + 4} textAnchor="middle" fill="#FFFFFF" fontSize={7} fontWeight="bold">E</SvgText>
+          <Rect width={W} height={MAP_H} fill={appearance.color("#FFFFFF","color")} />
+          <Polyline points={pts} fill="none" stroke={appearance.color("#FF5A1F","color")} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={7} fill={appearance.color("#FFFFFF","color")} />
+          <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill={appearance.color("#FFF9F5","color")} fontSize={7} fontWeight="bold">S</SvgText>
+          <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={8} fill={appearance.color("#FF5A1F","color")} opacity={0.3} />
+          <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={5} fill={appearance.color("#FF5A1F","color")} />
+          <SvgText x={toX(last.lng)} y={toY(last.lat) + 4} textAnchor="middle" fill={appearance.color("#FFFFFF","color")} fontSize={7} fontWeight="bold">E</SvgText>
         </Svg>
       </View>
     );
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: "#070B14" }}
+    <ScrollView style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}
       contentContainerStyle={{ paddingBottom: 60 }}
       showsVerticalScrollIndicator={false}>
       {/* Back button + header */}
       <SafeAreaView>
         <TouchableOpacity onPress={onBack}
           style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-          <Text style={{ color: "#FF6B35", fontSize: 16, fontWeight: "700" }}>‹ Back</Text>
+          <Text style={{ color: appearance.color("#A83208","color"), fontSize: 16, fontWeight: "700" }}>‹ Back</Text>
         </TouchableOpacity>
       </SafeAreaView>
 
       <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
         {/* Header card */}
-        <View style={{ backgroundColor: "#111827", borderRadius: 16, padding: 16, marginBottom: 16,
-          borderWidth: 1, borderColor: "#FF6B35" }}>
+        <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16, marginBottom: 16,
+          borderWidth: 1, borderColor: appearance.color("#FF5A1F","borderColor") }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
             <View style={{ flex: 1, marginRight: 10 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
                 <Text style={{ fontSize: 28 }}>{getWorkoutEmoji(session.name)}</Text>
-                <Text style={{ fontSize: 24, fontWeight: "800", color: "#FFFFFF", flex: 1 }} numberOfLines={2}>
+                <Text style={{ fontSize: 24, fontWeight: "800", color: appearance.color("#29272B","color"), flex: 1 }} numberOfLines={2}>
                   {session.name || "Workout"}
                 </Text>
               </View>
-              <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", marginTop: 4 }}>{dateStr}</Text>
+              <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 4 }}>{dateStr}</Text>
             </View>
             {score > 0 && (
-              <View style={{ backgroundColor: "#FF6B35" + "20", borderRadius: 10,
-                paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: "#FF6B35" }}>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#FF6B35" }}>⚡{score}</Text>
-                <Text style={{ fontSize: 9, color: "#FF6B35", textAlign: "center" }}>score</Text>
+              <View style={{ backgroundColor: appearance.color("#FF5A1F","backgroundColor") + "20", borderRadius: 10,
+                paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: appearance.color("#FF5A1F","borderColor") }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: appearance.color("#A83208","color") }}>⚡{score}</Text>
+                <Text style={{ fontSize: 9, color: appearance.color("#A83208","color"), textAlign: "center" }}>score</Text>
               </View>
             )}
           </View>
@@ -981,30 +995,30 @@ export function SessionDetailScreen({ session, onBack, theme }) {
         {/* Stats grid 2x2 */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
           {statsCards.map((card, i) => (
-            <View key={i} style={{ width: (SW - 42) / 2, backgroundColor: "#111827",
+            <View key={i} style={{ width: (SW - 42) / 2, backgroundColor: appearance.color("#FFFFFF","backgroundColor"),
               borderRadius: 14, padding: 14, alignItems: "center" }}>
               <Text style={{ fontSize: 24, marginBottom: 4 }}>{card.icon}</Text>
-              <Text style={{ fontSize: 22, fontWeight: "800", color: "#FF6B35" }}>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: appearance.color("#A83208","color") }}>
                 {card.value}
-                <Text style={{ fontSize: 12, fontWeight: "400", color: "rgba(255,255,255,0.5)" }}>
+                <Text style={{ fontSize: 12, fontWeight: "400", color: appearance.color("#777278","color") }}>
                   {card.unit ? " " + card.unit : ""}
                 </Text>
               </Text>
-              <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>{card.label}</Text>
+              <Text style={{ fontSize: 11, color: appearance.color("#777278","color"), marginTop: 2 }}>{card.label}</Text>
             </View>
           ))}
         </View>
 
         {/* Map section */}
-        <View style={{ backgroundColor: "#111827", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: "#FFFFFF", marginBottom: 4 }}>📍 Route Map</Text>
+        <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 16 }}>
+          <Text style={{ fontSize: 14, fontWeight: "700", color: appearance.color("#29272B","color"), marginBottom: 4 }}>📍 Route Map</Text>
           {renderMap()}
         </View>
 
         {/* Performance */}
         {(avgSpeed || maxSpeed || paceMinsPerKm) && (
-          <View style={{ backgroundColor: "#111827", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: "#FFFFFF", marginBottom: 12 }}>⚡ Performance</Text>
+          <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: appearance.color("#29272B","color"), marginBottom: 12 }}>⚡ Performance</Text>
             {[
               avgSpeed     ? { label: "Avg Speed",  value: avgSpeed + " km/h" }    : null,
               maxSpeed     ? { label: "Max Speed",  value: maxSpeed + " km/h" }    : null,
@@ -1012,9 +1026,9 @@ export function SessionDetailScreen({ session, onBack, theme }) {
             ].filter(Boolean).map((row, i, arr) => (
               <View key={i} style={{ flexDirection: "row", justifyContent: "space-between",
                 paddingVertical: 8, borderBottomWidth: i < arr.length - 1 ? 1 : 0,
-                borderBottomColor: "rgba(255,255,255,0.06)" }}>
-                <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>{row.label}</Text>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>{row.value}</Text>
+                borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
+                <Text style={{ fontSize: 13, color: appearance.color("#777278","color") }}>{row.label}</Text>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: appearance.color("#29272B","color") }}>{row.value}</Text>
               </View>
             ))}
           </View>
@@ -1022,8 +1036,8 @@ export function SessionDetailScreen({ session, onBack, theme }) {
 
         {/* Integrity score */}
         {score > 0 && (
-          <View style={{ backgroundColor: "#111827", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: "#FFFFFF", marginBottom: 12 }}>🏅 Workout Integrity Score</Text>
+          <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: appearance.color("#29272B","color"), marginBottom: 12 }}>🏅 Workout Integrity Score</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 10 }}>
               <View style={{ width: 60, height: 60, borderRadius: 30,
                 backgroundColor: scoreColor + "20", borderWidth: 2, borderColor: scoreColor,
@@ -1034,24 +1048,24 @@ export function SessionDetailScreen({ session, onBack, theme }) {
                 <Text style={{ fontSize: 13, fontWeight: "700", color: scoreColor }}>
                   {score >= 80 ? "Excellent!" : score >= 60 ? "Good effort!" : "Keep improving!"}
                 </Text>
-                <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: appearance.color("#777278","color"), marginTop: 2 }}>
                   {session.verified ? "✅ Verified session" : "⚠️ Unverified session"}
                 </Text>
               </View>
             </View>
-            <View style={{ height: 8, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 4 }}>
+            <View style={{ height: 8, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 4 }}>
               <View style={{ height: 8, borderRadius: 4, width: `${score}%`, backgroundColor: scoreColor }} />
             </View>
           </View>
         )}
 
         {/* Coach TinaBarks note */}
-        <View style={{ backgroundColor: "rgba(255,107,53,0.1)", borderRadius: 12, padding: 14,
-          borderLeftWidth: 3, borderLeftColor: "#FF6B35", marginBottom: 16 }}>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: "#FF6B35", marginBottom: 4 }}>
+        <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.1)","backgroundColor"), borderRadius: 12, padding: 14,
+          borderLeftWidth: 3, borderLeftColor: appearance.color("#FF5A1F","borderLeftColor"), marginBottom: 16 }}>
+          <Text style={{ fontSize: 13, fontWeight: "700", color: appearance.color("#A83208","color"), marginBottom: 4 }}>
             Coach TinaBarks 🌸
           </Text>
-          <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.7)", lineHeight: 18 }}>
+          <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), lineHeight: 18 }}>
             Great job completing this session! Keep the consistency going! 💪
           </Text>
         </View>
@@ -1072,7 +1086,7 @@ export function RecentSessionsList({ sessions, theme, onSelectSession }) {
       {recent.map((s, i) => {
         const color      = getWorkoutTypeColor(s.name);
         const score      = s.integrityScore || 0;
-        const scoreColor = score >= 80 ? "#10B981" : score >= 60 ? "#F59E0B" : "#EF4444";
+        const scoreColor = score >= 80 ? "#4CAF50" : score >= 60 ? "#F59E0B" : "#EF4444";
         return (
           <TouchableOpacity key={i} onPress={() => onSelectSession(s)} activeOpacity={0.7}
             style={{ flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 12,
@@ -1087,7 +1101,7 @@ export function RecentSessionsList({ sessions, theme, onSelectSession }) {
               </Text>
               <Text style={{ fontSize: 11, color: theme.textSub, marginTop: 2 }}>
                 {new Date(s.date).toLocaleDateString("en", { weekday: "short", day: "numeric", month: "short" })}
-                {" · "}{s.durationMin || Math.round((s.duration_sec || 0) / 60)}min
+                {" · "}{formatWorkoutDuration(workoutSeconds(s))}
                 {" · "}{s.caloriesBurned || 0}cal
                 {s.distance_km ? ` · ${Number(s.distance_km).toFixed(1)}km` : ""}
               </Text>
@@ -1171,7 +1185,6 @@ export function WorkoutProgressScreen() {
       }
     })();
     return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, userId]);
 
   const trend = calcTrend(sessions);

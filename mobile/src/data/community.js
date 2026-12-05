@@ -11,11 +11,11 @@ const POINTS = {
 };
 
 const RARITY_CONFIG = {
-  common:    { label: "COMMON",    color: "#888888", ringWidth: 3, glowRadius: 6,  cardBg: "#2D2D2D", border: "#444444",  iconBg: "#3D3D3D", rarityColor: "#888888", lockColor: "#666666", glow: "rgba(255,255,255,0.1)"  },
-  uncommon:  { label: "UNCOMMON",  color: "#4CAF50", ringWidth: 3, glowRadius: 8,  cardBg: "#0D3D2E", border: "#1a6b4a",  iconBg: "#0F4D38", rarityColor: "#4CAF50", lockColor: "#4CAF50", glow: "rgba(76,175,80,0.3)"   },
-  rare:      { label: "RARE",      color: "#4A90E2", ringWidth: 4, glowRadius: 12, cardBg: "#0D1B3E", border: "#1a3a7a",  iconBg: "#0F2050", rarityColor: "#4A90E2", lockColor: "#4A90E2", glow: "rgba(74,144,226,0.3)"  },
-  epic:      { label: "EPIC",      color: "#B366FF", ringWidth: 4, glowRadius: 16, cardBg: "#2D0D3E", border: "#6B35B8",  iconBg: "#3D1050", rarityColor: "#B366FF", lockColor: "#B366FF", glow: "rgba(179,102,255,0.3)" },
-  legendary: { label: "LEGENDARY", color: "#FFD700", ringWidth: 5, glowRadius: 20, cardBg: "#3D2800", border: "#B8860B",  iconBg: "#4D3300", rarityColor: "#FFD700", lockColor: "#FFD700", glow: "rgba(255,215,0,0.4)"   },
+  common: { label: "COMMON", color: "#6F6970", ringWidth: 3, glowRadius: 6, cardBg: "#FFFFFF", border: "#EDE7E3", iconBg: "#FFF9F5", rarityColor: "#6F6970", lockColor: "#6F6970", glow: "#EDE7E3" },
+  uncommon: { label: "UNCOMMON", color: "#256B28", ringWidth: 3, glowRadius: 8, cardBg: "#EAF6EC", border: "#4CAF50", iconBg: "#EAF6EC", rarityColor: "#256B28", lockColor: "#256B28", glow: "rgba(76,175,80,0.3)" },
+  rare: { label: "RARE", color: "#12666E", ringWidth: 4, glowRadius: 12, cardBg: "#E7F7F8", border: "#20A9B5", iconBg: "#E7F7F8", rarityColor: "#12666E", lockColor: "#12666E", glow: "rgba(32,169,181,0.3)" },
+  epic: { label: "EPIC", color: "#A83208", ringWidth: 4, glowRadius: 16, cardBg: "#FFF0E8", border: "#FF5A1F", iconBg: "#FFF0E8", rarityColor: "#A83208", lockColor: "#A83208", glow: "rgba(255,90,31,0.3)" },
+  legendary: { label: "LEGENDARY", color: "#855400", ringWidth: 5, glowRadius: 20, cardBg: "#FFF0E8", border: "#FF5A1F", iconBg: "#FFF0E8", rarityColor: "#855400", lockColor: "#855400", glow: "rgba(255,90,31,0.4)" },
 };
 
 const BADGES = [
@@ -47,6 +47,19 @@ const MILESTONE_LEVELS = [
   { min: 900,  max: 1170, level: "Elite",     emoji: "👑", tagline: "WeGoFit Legend",      perk: "Permanent Legend crown + personal shoutout from Coach TinaBarks",         color: "#FFD700" },
 ];
 
+const MOCK_LEADERBOARD = [
+  { rank:1,  name:"Sarah K.",  initials:"SK", points:2840, streak:21, plan:"annual",  color:"#A83208" },
+  { rank:2,  name:"John D.",   initials:"JD", points:1920, streak:14, plan:"monthly", color:"#6366F1" },
+  { rank:3,  name:"Mary L.",   initials:"ML", points:1640, streak:8,  plan:"annual",  color:"#256B28" },
+  { rank:4,  name:"Anna B.",   initials:"AB", points:1420, streak:5,  plan:"annual",  color:"#F59E0B" },
+  { rank:5,  name:"Mike R.",   initials:"MR", points:1180, streak:2,  plan:"monthly", color:"#12666E" },
+  { rank:6,  name:"Grace N.",  initials:"GN", points:1060, streak:12, plan:"monthly", color:"#FB923C" },
+  { rank:7,  name:"David O.",  initials:"DO", points:940,  streak:6,  plan:"annual",  color:"#12666E" },
+  { rank:8,  name:"Faith M.",  initials:"FM", points:820,  streak:4,  plan:"monthly", color:"#12666E" },
+  { rank:9,  name:"Peter K.",  initials:"PK", points:710,  streak:3,  plan:"free",    color:"#14B8A6" },
+  { rank:10, name:"Joyce W.",  initials:"JW", points:580,  streak:1,  plan:"monthly", color:"#8B5CF6" },
+];
+
 const MOCK_FEED = [
   { id:"f0",   userId:"coach", userName:"Coach TinaBarks", userInitials:"CT", isCoach:true, isPinned:true, type:"announcement", content:"Welcome to the WeGoFit Squad! 🎉 This is YOUR space to celebrate wins, share progress and motivate each other. Every step counts! Let's crush our goals together! 💪", emoji:"🌸", likes:47, likedBy:[], comments:12, postedAt: new Date(Date.now()-7200000).toISOString() },
   { id:"f1",   userId:"mock_sarah",  userName:"Sarah K.",  userInitials:"SK", type:"workout",     content:"Just completed my first 5K run! Feeling absolutely amazing!", emoji:"🏃", stats:{ distance:"5.2km", duration:"32:14", calories:312 }, likes:8,  likedBy:[], comments:3,  postedAt: new Date(Date.now()-7200000).toISOString()   },
@@ -69,11 +82,11 @@ const PRESET_CHALLENGES = [
 ];
 
 const CHALLENGE_TYPE_COLORS = {
-  nutrition:   "#10B981",
-  workout:     "#F43F8E",
-  steps:       "#3B82F6",
-  sleep:       "#7C3AED",
-  water:       "#60A5FA",
+  nutrition:   "#4CAF50",
+  workout:     "#FF5A1F",
+  steps:       "#20A9B5",
+  sleep:       "#20A9B5",
+  water:       "#20A9B5",
   weight_loss: "#F59E0B",
 };
 
@@ -105,6 +118,6 @@ const ACHIEVEMENTS = [
 
 export {
   POINTS, RARITY_CONFIG, BADGES, BADGE_CATEGORIES, MILESTONE_LEVELS,
-  MOCK_FEED, PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS,
+  MOCK_LEADERBOARD, MOCK_FEED, PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS,
   SLEEP_TIPS, SECURITY_QUESTIONS, ACHIEVEMENTS,
 };

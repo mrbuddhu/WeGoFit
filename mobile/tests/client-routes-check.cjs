@@ -1,0 +1,12 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const parser=require('@babel/parser'),traverse=require('@babel/traverse').default;
+const source=fs.readFileSync(path.join(__dirname,'../src/screens/DashboardScreen.js'),'utf8');
+const routes={};traverse(parser.parse(source,{sourceType:'module',plugins:['jsx']}),{ObjectExpression(p){const label=p.node.properties.find(x=>x.key?.name==='label');if(!label||!['Diary','Meal Plan','Squad','Videos'].includes(label.value?.value))return;const handler=p.node.properties.find(x=>x.key?.name==='onPress');routes[label.value.value]=handler?.value?.body?.arguments?.[0]?.value;}});
+assert.equal(routes.Diary,'Diary');console.log('PASS Diary shortcut opens Diary');
+assert.equal(routes['Meal Plan'],'MealPlan');console.log('PASS Meal Plan shortcut opens MealPlan');
+assert.equal(routes.Squad,'Squad');console.log('PASS Squad shortcut opens Squad');
+assert.equal(routes.Videos,undefined);assert.ok(!source.includes('label: "Videos"'));console.log('PASS client-requested Videos shortcut removed');
+const nav=fs.readFileSync(path.join(__dirname,'../src/navigation/GoFitRoot.js'),'utf8');let tabs=[];
+traverse(parser.parse(nav,{sourceType:'module',plugins:['jsx']}),{VariableDeclarator(p){if(p.node.id.name==='NAV_TABS')tabs=p.node.init.elements.map(row=>row.properties.find(p=>p.key.name==='name')?.value.value);}});
+assert.ok(tabs.includes('Squad'));console.log('PASS Squad retained in visible bottom navigation');
+console.log('5 client route checks passed; visual/device interactions remain unverified.');

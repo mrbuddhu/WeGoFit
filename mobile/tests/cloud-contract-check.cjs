@@ -1,0 +1,40 @@
+// Runs the exact migration against embedded PostgreSQL, with simulated JWT identity.
+// It does not inspect or modify the client's deployed Supabase project.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {PGlite}=require(process.argv[2]?path.resolve(process.argv[2],'@electric-sql/pglite'):'@electric-sql/pglite');
+const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222',C='33333333-3333-4333-8333-333333333333';
+let n=0,pass=0;const op=()=>`aaaaaaaa-aaaa-4aaa-8aaa-${String(++n).padStart(12,'0')}`;
+(async()=>{
+ const db=new PGlite();
+ await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values('${A}'),('${B}'),('${C}'); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;`);
+ await db.exec(fs.readFileSync(path.join(__dirname,'../backend/202610080001_personal_cloud_sync.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(__dirname,'../backend/202610080002_authorized_coach_export.sql'),'utf8'));
+ const login=async(uid,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid||'']);await db.exec('set role '+role)};
+ const apply=async(id,key,value,rev)=> (await db.query('select public.wegofit_sync_apply($1::uuid,$2,$3,$4::integer) as result',[id,key,value,rev])).rows[0].result;
+ const test=async(name,fn)=>{await fn();pass++;console.log('PASS '+name)};
+ await login(A);
+ const key='gf_profile_'+A,id=op();
+ await test('authenticated owner can write a new personal snapshot',async()=>assert.equal((await apply(id,key,'{}',null)).status,'applied'));
+ await test('same operation replay returns same revision',async()=>assert.equal((await apply(id,key,'{}',null)).revision,1));
+ await test('operation ID cannot be reused with changed content',async()=>assert.rejects(apply(id,key,'{"name":"different"}',null),/reused/));
+ await test('stale version returns conflict without changing data',async()=>assert.equal((await apply(op(),key,'{"name":"stale"}',null)).status,'conflict'));
+ await test('next revision can be updated by owner',async()=>assert.equal((await apply(op(),key,'{"name":"new"}',1)).revision,2));
+ await test('foreign account keys are rejected',async()=>assert.rejects(apply(op(),'gf_profile_'+B,'{}',null),/Invalid document/));
+ await test('subscription and role snapshots are not accepted',async()=>assert.rejects(apply(op(),'subscriptions_'+A,'{"status":"active"}',null),/Invalid document/));
+ await test('invalid JSON is rejected',async()=>assert.rejects(apply(op(),key,'broken',2),/json/));
+ await test('direct document writes are forbidden',async()=>assert.rejects(db.query('update public.wegofit_sync_documents set revision=100'),/permission denied/));
+ await login(B);
+ await test('second user cannot read first user data through pull',async()=>assert.equal((await db.query("select * from public.wegofit_sync_pull('')")).rows.length,0));
+ await test('second user cannot read first user conflict version',async()=>assert.equal((await db.query('select public.wegofit_sync_read($1) as result',[key])).rows[0].result,null));
+ await test('ordinary user cannot export other clients',async()=>assert.rejects(db.query('select public.wegofit_coach_export()'),/Authorized coach/));
+ await db.exec('reset role');await db.query('insert into public.wegofit_coach_assignments(coach_id,client_id) values($1::uuid,$2::uuid)',[C,A]);await login(C);
+ await test('assigned coach can export only assigned client documents',async()=>{const result=(await db.query('select public.wegofit_coach_export() as result')).rows[0].result;assert.equal(result.length,1);assert.equal(result[0].client_id,A);assert.equal(result[0].documents[0].key,key)});
+ await test('client cannot self-grant coach assignments',async()=>assert.rejects(db.query('insert into public.wegofit_coach_assignments(coach_id,client_id) values($1::uuid,$2::uuid)',[A,B]),/permission denied/));
+ await login(null,'anon');
+ await test('anon cannot execute sync functions',async()=>assert.rejects(db.query("select * from public.wegofit_sync_pull('')"),/permission denied/));
+ await login(null);
+ await test('missing identity is rejected even with authenticated role',async()=>assert.rejects(db.query("select * from public.wegofit_sync_pull('')"),/Authentication required/));
+ await login(A);
+ await test('deletion is a durable tombstone with new revision',async()=>{assert.equal((await apply(op(),key,null,2)).revision,3);const data=(await db.query("select * from public.wegofit_sync_pull('')")).rows;assert.equal(data[0].value,null)});
+ await db.close();console.log(pass+' PostgreSQL contract checks passed; live Supabase remains unverified.');
+})().catch(error=>{console.error(error);process.exitCode=1});

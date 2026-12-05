@@ -1,3 +1,4 @@
+import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef } from "react";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, FlatList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -12,16 +13,99 @@ import { supabase } from "../lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
 
+const WHEEL_ITEM_H = 44;
+const WHEEL_VISIBLE = 5;
+const WHEEL_H = WHEEL_ITEM_H * WHEEL_VISIBLE;
+function ScrollWheel({ values, selectedIdx, onSelect, width = 80, onInteractionChange }) {
+  const appearance = useAppearance();
+    const flatRef = useRef(null);
+    const isScrolling = useRef(false);
+
+    useEffect(() => {
+      if (flatRef.current) {
+        flatRef.current.scrollToOffset({ offset: selectedIdx * WHEEL_ITEM_H, animated: false });
+      }
+    }, [selectedIdx]);
+
+    function onMomentumScrollEnd(e) {
+      const idx = Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM_H);
+      const clamped = Math.max(0, Math.min(values.length - 1, idx));
+      onSelect(clamped);
+      isScrolling.current = false;
+      onInteractionChange?.(true);
+    }
+
+    function onScrollBeginDrag() {
+      isScrolling.current = true;
+      onInteractionChange?.(false);
+    }
+
+    return (
+      <View style={{ width, height: WHEEL_H, overflow: "hidden", position: "relative" }}>
+        {/* Top fade */}
+        <LinearGradient
+          colors={[appearance.color("rgba(255,249,245,1)","backgroundColor"), appearance.color("rgba(255,249,245,0)","backgroundColor")]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: WHEEL_ITEM_H * 2, zIndex: 2, pointerEvents: "none" }}
+        />
+        {/* Bottom fade */}
+        <LinearGradient
+          colors={[appearance.color("rgba(255,249,245,0)","backgroundColor"), appearance.color("rgba(255,249,245,1)","backgroundColor")]}
+          style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: WHEEL_ITEM_H * 2, zIndex: 2, pointerEvents: "none" }}
+        />
+        {/* Selection highlight */}
+        <View style={{
+          position: "absolute", top: WHEEL_ITEM_H * 2, left: 0, right: 0, height: WHEEL_ITEM_H,
+          borderTopWidth: 1.5, borderBottomWidth: 1.5,
+          borderColor: appearance.color("rgba(255,107,53,0.45)","borderColor"), zIndex: 1, pointerEvents: "none",
+        }} />
+        <FlatList
+          ref={flatRef}
+          data={values}
+          keyExtractor={(_, i) => String(i)}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+          snapToInterval={WHEEL_ITEM_H}
+          decelerationRate="fast"
+          onMomentumScrollEnd={onMomentumScrollEnd}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onScrollEndDrag={e => {
+            if (!e.nativeEvent.velocity?.y) onMomentumScrollEnd(e);
+          }}
+          onTouchStart={() => onInteractionChange?.(false)}
+          onTouchEnd={() => onInteractionChange?.(true)}
+          onTouchCancel={() => onInteractionChange?.(true)}
+          contentContainerStyle={{ paddingVertical: WHEEL_ITEM_H * 2 }}
+          renderItem={({ item, index }) => {
+            const isSelected = index === selectedIdx;
+            return (
+              <View style={{ height: WHEEL_ITEM_H, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{
+                  fontSize: isSelected ? 22 : 16,
+                  fontWeight: isSelected ? "800" : "400",
+                  color: isSelected ? ROSE : appearance.color("#777278","color"),
+                }}>
+                  {item}
+                </Text>
+              </View>
+            );
+          }}
+          getItemLayout={(_, index) => ({ length: WHEEL_ITEM_H, offset: WHEEL_ITEM_H * index, index })}
+        />
+      </View>
+    );
+  }
+
 // ─── PRE-AUTH ONBOARDING SCREENS ─────────────────────────────────────────────
 // These render before the user creates an account:
 // CoachWelcomeScreen → OnboardingScreen (goal) → BiggestChallengeScreen → TellUsAboutYouScreen → AuthScreen → SubscriptionScreen
 
 
 export function PreAuthCoachWelcomeScreen({ onNext }) {
+  const appearance = useAppearance();
   const [imageLoaded, setImageLoaded] = useState(false);
   useEffect(() => {
     async function preload() {
-      await Asset.loadAsync(require('../../assets/coach-welcome.png'));
+      await Asset.loadAsync(require('../../assets/client-brand-photo.png'));
       setImageLoaded(true);
     }
     preload();
@@ -29,56 +113,56 @@ export function PreAuthCoachWelcomeScreen({ onNext }) {
 
   if (!imageLoaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#070B14", alignItems: "center", justifyContent: "center" }}>
-        <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 180, height: 72, resizeMode: "contain", opacity: 0.6 }} />
+      <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
+        <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 72, resizeMode: "contain", opacity: 0.6 }} />
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#070B14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <Image
-        source={require('../../assets/coach-welcome.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "cover", opacity: 1 }}
+        source={require('../../assets/client-brand-photo.png')}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 1 }}
         fadeDuration={0}
       />
       <LinearGradient
-        colors={["rgba(7,11,20,0.0)", "rgba(7,11,20,0.0)", "rgba(7,11,20,0.55)", "rgba(7,11,20,0.92)", "rgba(7,11,20,1.0)"]}
+        colors={[appearance.color("rgba(255,249,245,0.0)","backgroundColor"), appearance.color("rgba(255,249,245,0.0)","backgroundColor"), appearance.color("rgba(255,249,245,0.55)","backgroundColor"), appearance.color("rgba(255,249,245,0.92)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
         locations={[0, 0.2, 0.45, 0.72, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
       <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingBottom: 52 }}>
         <View style={{
           flexDirection: "row", alignItems: "center", marginBottom: 20,
-          backgroundColor: "rgba(255,107,53,0.15)", borderRadius: 30,
+          backgroundColor: appearance.color("rgba(255,107,53,0.15)","backgroundColor"), borderRadius: 30,
           paddingHorizontal: 14, paddingVertical: 8, alignSelf: "flex-start",
-          borderWidth: 1, borderColor: "rgba(255,107,53,0.35)",
+          borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.35)","borderColor"),
         }}>
-          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "#FF6B35", alignItems: "center", justifyContent: "center", marginRight: 8 }}>
-            <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "800" }}>TB</Text>
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: appearance.color("#FF5A1F","backgroundColor"), alignItems: "center", justifyContent: "center", marginRight: 8 }}>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 12, fontWeight: "800" }}>TB</Text>
           </View>
-          <Text style={{ color: "#FF6B35", fontSize: 13, fontWeight: "700" }}>Coach TinaBarks · WeGoFit</Text>
+          <Text style={{ color: appearance.color("#A83208","color"), fontSize: 13, fontWeight: "700" }}>Coach TinaBarks · WeGoFit</Text>
         </View>
-        <Text style={{ color: "#FFFFFF", fontSize: 30, fontWeight: "800", lineHeight: 38, marginBottom: 16, letterSpacing: -0.5 }}>
+        <Text style={{ color: appearance.color("#29272B","color"), fontSize: 30, fontWeight: "800", lineHeight: 38, marginBottom: 16, letterSpacing: -0.5 }}>
           {`Hi there 👋`}
         </Text>
-        <Text style={{ color: "#FF6B35", fontWeight: "800", fontSize: 15, marginBottom: 12 }}>
+        <Text style={{ color: appearance.color("#A83208","color"), fontWeight: "800", fontSize: 15, marginBottom: 12 }}>
           Transform Your Habits. Transform Your Body.
         </Text>
-        <Text style={{ color: "rgba(255,255,255,0.80)", fontSize: 15, lineHeight: 26, marginBottom: 32 }}>
+        <Text style={{ color: appearance.color("#777278","color"), fontSize: 15, lineHeight: 26, marginBottom: 32 }}>
           {"Welcome to WeGoFit. I'm Coach TinaBarks. Whether your goal is weight loss, belly fat reduction, muscle gain, or building healthier habits — I'll guide you every step of the way. Let's build consistency together."}
         </Text>
         <TouchableOpacity
           onPress={onNext}
           style={{
-            backgroundColor: "#FF6B35", borderRadius: 16, height: 58,
+            backgroundColor: appearance.color("#FF5A1F","backgroundColor"), borderRadius: 16, height: 58,
             alignItems: "center", justifyContent: "center",
-            shadowColor: "#FF6B35", shadowOpacity: 0.5, shadowRadius: 16,
+            shadowColor: appearance.color("#FF5A1F","shadowColor"), shadowOpacity: 0.5, shadowRadius: 16,
             shadowOffset: { width: 0, height: 6 }, elevation: 8, marginBottom: 16,
           }}>
-          <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 17, letterSpacing: 0.3 }}>✅ Let's Begin</Text>
+          <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 17, letterSpacing: 0.3 }}>✅ Let's Begin</Text>
         </TouchableOpacity>
-        <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, textAlign: "center" }}>
+        <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center" }}>
           7-Day Free Trial • No Credit Card Required
         </Text>
       </View>
@@ -87,6 +171,7 @@ export function PreAuthCoachWelcomeScreen({ onNext }) {
 }
 
 export function PreAuthGoalScreen({ onNext, onBack, initialGoal }) {
+  const appearance = useAppearance();
   const [goal, setGoal] = useState(initialGoal || "lose");
   const GOALS = [
     { id: "lose",     emoji: "🔥", label: "Lose Weight",    desc: "Burn fat, feel lighter" },
@@ -95,36 +180,36 @@ export function PreAuthGoalScreen({ onNext, onBack, initialGoal }) {
     { id: "fitness",  emoji: "🏃", label: "Improve Fitness", desc: "Endurance & health" },
   ];
   return (
-    <View style={{ flex: 1, backgroundColor: "#070B14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <Image
-        source={require('../../assets/coach-welcome.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "cover", opacity: 0.09 }}
+        source={require('../../assets/client-brand-photo.png')}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 0.09 }}
         fadeDuration={0}
       />
       <LinearGradient
-        colors={["rgba(7,11,20,0.75)", "rgba(7,11,20,0.88)", "rgba(7,11,20,0.95)", "rgba(7,11,20,1.0)"]}
+        colors={[appearance.color("rgba(255,249,245,0.75)","backgroundColor"), appearance.color("rgba(255,249,245,0.88)","backgroundColor"), appearance.color("rgba(255,249,245,0.95)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
         locations={[0, 0.3, 0.65, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
       <SafeAreaView style={{ flex: 1, paddingTop: 0 }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
           </View>
           <Row style={{ gap: 6, marginBottom: 16 }}>
             {[0, 1, 2, 3].map(i => (
-              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i === 0 ? C.green : C.cardLight }} />
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i === 0 ? appearance.colors.green : appearance.colors.cardLight }} />
             ))}
           </Row>
-          <Text style={[S.heading, { textAlign: "center", marginBottom: 6 }]}>What's your goal?</Text>
-          <Text style={{ color: C.grey, textAlign: "center", marginBottom: 20, fontSize: 14 }}>We'll customize your plan</Text>
+          <Text style={[appearance.styles.heading, { textAlign: "center", marginBottom: 6 }]}>What's your goal?</Text>
+          <Text style={{ color: appearance.colors.grey, textAlign: "center", marginBottom: 20, fontSize: 14 }}>We'll customize your plan</Text>
           {GOALS.map(g => (
             <TouchableOpacity key={g.id} onPress={() => setGoal(g.id)} activeOpacity={0.8}
-              style={[S.card, { flexDirection: "row", alignItems: "center", marginBottom: 10, borderWidth: 2, borderColor: goal === g.id ? C.green : "transparent" }]}>
+              style={[appearance.styles.card, { flexDirection: "row", alignItems: "center", marginBottom: 10, borderWidth: 2, borderColor: goal === g.id ? appearance.colors.green : "transparent" }]}>
               <Text style={{ fontSize: 30, marginRight: 14 }}>{g.emoji}</Text>
               <View>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>{g.label}</Text>
-                <Text style={{ color: C.grey, fontSize: 12, marginTop: 2 }}>{g.desc}</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15 }}>{g.label}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 12, marginTop: 2 }}>{g.desc}</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -137,6 +222,7 @@ export function PreAuthGoalScreen({ onNext, onBack, initialGoal }) {
 }
 
 export function PreAuthBiggestChallengeScreen({ onNext, onBack, initialChallenge }) {
+  const appearance = useAppearance();
   const CHALLENGES = [
     { id: "belly",       emoji: "🔥", label: "Belly Fat Reduction",   desc: "I want to slim my waist and reduce stubborn belly fat" },
     { id: "consistency", emoji: "📅", label: "Staying Consistent",    desc: "I start strong but struggle to stay on track" },
@@ -162,49 +248,49 @@ export function PreAuthBiggestChallengeScreen({ onNext, onBack, initialChallenge
     onNext({ title: selected.label, subtitle: selected.desc });
   }
   return (
-    <View style={{ flex: 1, backgroundColor: "#070B14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <Image
-        source={require('../../assets/coach-welcome.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "cover", opacity: 0.09 }}
+        source={require('../../assets/client-brand-photo.png')}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 0.09 }}
         fadeDuration={0}
       />
       <LinearGradient
-        colors={["rgba(7,11,20,0.75)", "rgba(7,11,20,0.88)", "rgba(7,11,20,0.95)", "rgba(7,11,20,1.0)"]}
+        colors={[appearance.color("rgba(255,249,245,0.75)","backgroundColor"), appearance.color("rgba(255,249,245,0.88)","backgroundColor"), appearance.color("rgba(255,249,245,0.95)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
         locations={[0, 0.3, 0.65, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
       <SafeAreaView style={{ flex: 1, paddingTop: 0 }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
           </View>
           <Row style={{ gap: 6, marginBottom: 16 }}>
             {[0, 1, 2, 3].map(i => (
-              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= 1 ? C.green : C.cardLight }} />
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= 1 ? appearance.colors.green : appearance.colors.cardLight }} />
             ))}
           </Row>
-          <Text style={[S.heading, { textAlign: "center", marginBottom: 6 }]}>What's your biggest challenge?</Text>
-          <Text style={{ color: C.grey, textAlign: "center", marginBottom: 20, fontSize: 14 }}>We'll tailor your coaching around this</Text>
+          <Text style={[appearance.styles.heading, { textAlign: "center", marginBottom: 6 }]}>What's your biggest challenge?</Text>
+          <Text style={{ color: appearance.colors.grey, textAlign: "center", marginBottom: 20, fontSize: 14 }}>We'll tailor your coaching around this</Text>
           {CHALLENGES.map(ch => (
             <TouchableOpacity key={ch.id} onPress={() => { setChallenge(ch.id); setError(false); }} activeOpacity={0.8}
-              style={[S.card, { flexDirection: "row", alignItems: "center", marginBottom: 10, borderWidth: 2, borderColor: challenge === ch.id ? C.green : "transparent" }]}>
+              style={[appearance.styles.card, { flexDirection: "row", alignItems: "center", marginBottom: 10, borderWidth: 2, borderColor: challenge === ch.id ? appearance.colors.green : "transparent" }]}>
               <Text style={{ fontSize: 28, marginRight: 14 }}>{ch.emoji}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>{ch.label}</Text>
-                <Text style={{ color: C.grey, fontSize: 12, marginTop: 2 }}>{ch.desc}</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15 }}>{ch.label}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 12, marginTop: 2 }}>{ch.desc}</Text>
               </View>
-              {challenge === ch.id && <Text style={{ color: C.green, fontSize: 18 }}>✓</Text>}
+              {challenge === ch.id && <Text style={{ color: appearance.colors.green, fontSize: 18 }}>✓</Text>}
             </TouchableOpacity>
           ))}
           {error && (
-            <Text style={{ color: "#FF6B6B", fontSize: 13, textAlign: "center", marginBottom: 8, marginTop: -4 }}>
+            <Text style={{ color: appearance.color("#FF6B6B","color"), fontSize: 13, textAlign: "center", marginBottom: 8, marginTop: -4 }}>
               Please select your biggest challenge to continue
             </Text>
           )}
           <Spacer h={16} />
           <PrimaryBtn label="Next →" onPress={handleNext} />
           <TouchableOpacity onPress={onBack} style={{ marginTop: 12, alignItems: "center" }}>
-            <Text style={{ color: C.grey, fontSize: 13 }}>← Back</Text>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13 }}>← Back</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -213,6 +299,7 @@ export function PreAuthBiggestChallengeScreen({ onNext, onBack, initialChallenge
 }
 
 export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pendingAbout, pendingChallenge }) {
+  const appearance = useAppearance();
   // Mifflin-St Jeor calorie calculation using collected profile data
   const age         = parseFloat(pendingAbout?.age)        || 0;
   const height_cm   = parseFloat(pendingAbout?.height_cm)  || 0;
@@ -258,14 +345,14 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#070B14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <Image
-        source={require('../../assets/coach-welcome.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "cover", opacity: 0.09 }}
+        source={require('../../assets/client-brand-photo.png')}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 0.09 }}
         fadeDuration={0}
       />
       <LinearGradient
-        colors={["rgba(7,11,20,0.75)", "rgba(7,11,20,0.88)", "rgba(7,11,20,0.95)", "rgba(7,11,20,1.0)"]}
+        colors={[appearance.color("rgba(255,249,245,0.75)","backgroundColor"), appearance.color("rgba(255,249,245,0.88)","backgroundColor"), appearance.color("rgba(255,249,245,0.95)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
         locations={[0, 0.3, 0.65, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
@@ -273,31 +360,31 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
           {/* Logo */}
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
           </View>
           {/* Progress bar — step 4 of 4 pre-auth steps, all filled */}
           <Row style={{ gap: 6, marginBottom: 20 }}>
             {[0, 1, 2, 3].map(i => (
-              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: C.green }} />
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: appearance.colors.green }} />
             ))}
           </Row>
 
           {/* Section 1 — Heading */}
-          <Text style={[S.heading, { textAlign: "center", marginBottom: 6, fontSize: 24 }]}>Your Plan Is Ready 🎯</Text>
-          <Text style={{ color: C.grey, textAlign: "center", marginBottom: 22, fontSize: 14, lineHeight: 20 }}>
+          <Text style={[appearance.styles.heading, { textAlign: "center", marginBottom: 6, fontSize: 24 }]}>Your Plan Is Ready 🎯</Text>
+          <Text style={{ color: appearance.colors.grey, textAlign: "center", marginBottom: 22, fontSize: 14, lineHeight: 20 }}>
             Based on your goal, here is what Coach TinaBarks has prepared for you
           </Text>
 
           {/* Section 2 — Personalised summary card */}
           <View style={{
-            backgroundColor: C.card,
+            backgroundColor: appearance.colors.card,
             borderRadius: 14,
             borderWidth: 2,
             borderColor: ROSE,
             padding: 18,
             marginBottom: 14,
           }}>
-            <Text style={{ color: ROSE, fontWeight: "800", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", marginBottom: 12 }}>
+            <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", marginBottom: 12 }}>
               Your Personalised Summary
             </Text>
             {[
@@ -306,29 +393,29 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
               { label: "Goal",                 value: goalLabel },
             ].map(({ label, value }) => (
               <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <Text style={{ color: C.grey, fontSize: 13 }}>{label}</Text>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 14 }}>{value}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 13 }}>{label}</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 14 }}>{value}</Text>
               </View>
             ))}
           </View>
 
           {/* Section 3 — Coach focus message */}
-          <View style={{ backgroundColor: C.cardLight, borderRadius: 14, padding: 16, marginBottom: 14 }}>
-            <Text style={{ color: ROSE, fontWeight: "700", fontSize: 12, letterSpacing: 1.0, textTransform: "uppercase", marginBottom: 8 }}>
+          <View style={{ backgroundColor: appearance.colors.cardLight, borderRadius: 14, padding: 16, marginBottom: 14 }}>
+            <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 12, letterSpacing: 1.0, textTransform: "uppercase", marginBottom: 8 }}>
               Your Coach Focus
             </Text>
-            <Text style={{ color: C.text, fontSize: 14, lineHeight: 22 }}>{getCoachFocus()}</Text>
+            <Text style={{ color: appearance.colors.text, fontSize: 14, lineHeight: 22 }}>{getCoachFocus()}</Text>
           </View>
 
           {/* Section 4 — Benefits list */}
-          <View style={{ backgroundColor: C.card, borderRadius: 14, padding: 16, marginBottom: 24 }}>
-            <Text style={{ color: ROSE, fontWeight: "700", fontSize: 12, letterSpacing: 1.0, textTransform: "uppercase", marginBottom: 12 }}>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 14, padding: 16, marginBottom: 24 }}>
+            <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 12, letterSpacing: 1.0, textTransform: "uppercase", marginBottom: 12 }}>
               What You Get
             </Text>
             {BENEFITS.map(b => (
               <View key={b} style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 10 }}>
-                <Text style={{ color: "#10B981", fontSize: 16, marginRight: 10, lineHeight: 22 }}>✅</Text>
-                <Text style={{ color: C.text, fontSize: 14, lineHeight: 22, flex: 1 }}>{b}</Text>
+                <Text style={{ color: appearance.color("#256B28","color"), fontSize: 16, marginRight: 10, lineHeight: 22 }}>✅</Text>
+                <Text style={{ color: appearance.colors.text, fontSize: 14, lineHeight: 22, flex: 1 }}>{b}</Text>
               </View>
             ))}
           </View>
@@ -336,7 +423,7 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
           {/* Section 5 — CTA */}
           <PrimaryBtn label="Create My Account →" onPress={onNext} />
           <TouchableOpacity onPress={onBack} style={{ marginTop: 12, alignItems: "center" }}>
-            <Text style={{ color: C.grey, fontSize: 13 }}>← Back</Text>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13 }}>← Back</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -345,16 +432,17 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
 }
 
 // ─── ACCOUNT CREATION SCREEN ──────────────────────────────────────────────────
-export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbout, pendingChallenge }) {
+export function AccountCreationScreen({ onNext, onBack, onLogin, pendingGoal, pendingAbout, pendingChallenge }) {
+  const appearance = useAppearance();
   const { signUp } = useContext(AuthCtx);
 
   const SU_INPUT = {
-    height: 50, backgroundColor: "rgba(255,255,255,0.07)", borderRadius: 14,
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
-    paddingLeft: 46, paddingRight: 14, color: "#FFFFFF", fontSize: 14,
+    height: 50, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 14,
+    borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
+    paddingLeft: 46, paddingRight: 14, color: appearance.color("#29272B","color"), fontSize: 14,
   };
   const SU_LABEL = {
-    color: "rgba(255,255,255,0.65)", fontSize: 11, fontWeight: "700",
+    color: appearance.color("#777278","color"), fontSize: 11, fontWeight: "700",
     letterSpacing: 1.1, textTransform: "uppercase", marginBottom: 6, marginTop: 12,
   };
 
@@ -374,17 +462,19 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
   const confRef    = useRef(null);
 
   async function handleCreate() {
+    if (suBusy) return;
     Keyboard.dismiss();
     if (!suName.trim())           { setSuError("Please enter your full name."); return; }
     if (!suEmail.trim())          { setSuError("Please enter your email."); return; }
     if (!suPassword)              { setSuError("Please enter a password."); return; }
     if (suPassword !== suConfirm) { setSuError("Passwords do not match."); return; }
-    if (suPassword.length < 6)   { setSuError("Password must be at least 6 characters."); return; }
+    if (suPassword.length < 8)   { setSuError("Password must be at least 8 characters."); return; }
     if (!agreed)                 { setSuError("Please agree to the Terms of Service."); return; }
     setSuBusy(true); setSuError("");
     try {
       const pending = {
         ...(pendingAbout || {}),
+        pending_email: suEmail.trim().toLowerCase(),
         goal: pendingGoal,
         biggest_challenge: pendingChallenge?.title || "",
         biggest_challenge_subtitle: pendingChallenge?.subtitle || "",
@@ -393,7 +483,15 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
     } catch (_e) {}
     const result = await signUp({ name: suName.trim(), email: suEmail, password: suPassword });
     setSuBusy(false);
-    if (!result.ok) { setSuError(result.error); return; }
+    if (!result.ok) {
+      await AsyncStorage.removeItem("gofit_pending_onboarding").catch(() => {});
+      setSuError(result.error);
+      Alert.alert("Account creation", result.error || "Could not create your account.", [
+        { text: "Stay here", style: "cancel" },
+        { text: "Go to Login", onPress: onLogin },
+      ]);
+      return;
+    }
     try {
       await AsyncStorage.setItem("onboardingComplete", "true");
       await AsyncStorage.setItem("userLoggedIn", "true");
@@ -403,7 +501,7 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#0A0A14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#0A0A14","backgroundColor") }}>
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -417,22 +515,22 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
           >
             {/* Logo */}
             <View style={{ alignItems: "center", marginBottom: 28 }}>
-              <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+              <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
             </View>
 
             {/* Title */}
-            <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "800", textAlign: "center", marginBottom: 6, letterSpacing: -0.3 }}>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 22, fontWeight: "800", textAlign: "center", marginBottom: 6, letterSpacing: -0.3 }}>
               Almost there! Create your account 🎉
             </Text>
-            <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>
+            <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>
               Your personalised plan is ready.{"\n"}Let's set up your account.
             </Text>
 
             {/* Error banner */}
             {suError ? (
-              <View style={{ backgroundColor: "rgba(239,68,68,0.12)", borderRadius: 10, padding: 10,
-                marginBottom: 14, borderWidth: 1, borderColor: "rgba(239,68,68,0.3)" }}>
-                <Text style={{ color: "#FCA5A5", fontSize: 12, lineHeight: 18 }}>{suError}</Text>
+              <View style={{ backgroundColor: appearance.color("rgba(239,68,68,0.12)","backgroundColor"), borderRadius: 10, padding: 10,
+                marginBottom: 14, borderWidth: 1, borderColor: appearance.color("rgba(239,68,68,0.3)","borderColor") }}>
+                <Text style={{ color: appearance.color("#FCA5A5","color"), fontSize: 12, lineHeight: 18 }}>{suError}</Text>
               </View>
             ) : null}
 
@@ -441,12 +539,12 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
             <View style={{ position: "relative", marginBottom: 4 }}>
               <View style={{ position: "absolute", left: 14, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 1 }}>
                 <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <Circle cx="12" cy="8" r="4" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7"/>
-                  <Path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7" strokeLinecap="round"/>
+                  <Circle cx="12" cy="8" r="4" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7"/>
+                  <Path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7" strokeLinecap="round"/>
                 </Svg>
               </View>
               <TextInput style={[SU_INPUT, focused === "name" && { borderColor: ROSE }]}
-                placeholder="Your full name" placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholder="Your full name" placeholderTextColor={appearance.color("#777278","color")}
                 value={suName} onChangeText={v => { setSuName(v); setSuError(""); }}
                 autoCapitalize="words" returnKeyType="next"
                 onSubmitEditing={() => emailRef.current?.focus()} blurOnSubmit={false}
@@ -458,12 +556,12 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
             <View style={{ position: "relative", marginBottom: 4 }}>
               <View style={{ position: "absolute", left: 14, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 1 }}>
                 <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <Rect x="2" y="4" width="20" height="16" rx="3" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7"/>
-                  <Path d="M2 8l10 7 10-7" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7" strokeLinecap="round"/>
+                  <Rect x="2" y="4" width="20" height="16" rx="3" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7"/>
+                  <Path d="M2 8l10 7 10-7" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7" strokeLinecap="round"/>
                 </Svg>
               </View>
               <TextInput ref={emailRef} style={[SU_INPUT, focused === "email" && { borderColor: ROSE }]}
-                placeholder="your@email.com" placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholder="your@email.com" placeholderTextColor={appearance.color("#777278","color")}
                 value={suEmail} onChangeText={v => { setSuEmail(v); setSuError(""); }}
                 keyboardType="email-address" autoCapitalize="none" returnKeyType="next"
                 onSubmitEditing={() => pwRef.current?.focus()} blurOnSubmit={false}
@@ -475,12 +573,12 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
             <View style={{ position: "relative", marginBottom: 4 }}>
               <View style={{ position: "absolute", left: 14, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 1 }}>
                 <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <Rect x="5" y="11" width="14" height="10" rx="2.5" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7"/>
-                  <Path d="M8 11V7a4 4 0 018 0v4" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7" strokeLinecap="round"/>
+                  <Rect x="5" y="11" width="14" height="10" rx="2.5" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7"/>
+                  <Path d="M8 11V7a4 4 0 018 0v4" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7" strokeLinecap="round"/>
                 </Svg>
               </View>
               <TextInput ref={pwRef} style={[SU_INPUT, { paddingRight: 48 }, focused === "pw" && { borderColor: ROSE }]}
-                placeholder="Min 6 characters" placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholder="Min 6 characters" placeholderTextColor={appearance.color("#777278","color")}
                 value={suPassword} onChangeText={v => { setSuPassword(v); setSuError(""); }}
                 secureTextEntry={!suShowPw} autoCapitalize="none" autoCorrect={false} returnKeyType="next"
                 onSubmitEditing={() => confRef.current?.focus()} blurOnSubmit={false}
@@ -501,12 +599,12 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
             <View style={{ position: "relative", marginBottom: 4 }}>
               <View style={{ position: "absolute", left: 14, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 1 }}>
                 <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <Rect x="5" y="11" width="14" height="10" rx="2.5" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7"/>
-                  <Path d="M8 11V7a4 4 0 018 0v4" stroke="rgba(255,255,255,0.4)" strokeWidth="1.7" strokeLinecap="round"/>
+                  <Rect x="5" y="11" width="14" height="10" rx="2.5" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7"/>
+                  <Path d="M8 11V7a4 4 0 018 0v4" stroke={appearance.color("#EDE7E3","color")} strokeWidth="1.7" strokeLinecap="round"/>
                 </Svg>
               </View>
               <TextInput ref={confRef} style={[SU_INPUT, { paddingRight: 48 }, focused === "conf" && { borderColor: ROSE }]}
-                placeholder="Repeat password" placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholder="Repeat password" placeholderTextColor={appearance.color("#777278","color")}
                 value={suConfirm} onChangeText={v => { setSuConfirm(v); setSuError(""); }}
                 secureTextEntry={!suShowConf} autoCapitalize="none" autoCorrect={false} returnKeyType="done"
                 onSubmitEditing={handleCreate} blurOnSubmit={false}
@@ -526,16 +624,16 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
             <TouchableOpacity onPress={() => setAgreed(v => !v)}
               style={{ flexDirection: "row", alignItems: "flex-start", marginTop: 20, marginBottom: 24, gap: 12 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5,
-                borderColor: agreed ? ROSE : "rgba(255,255,255,0.3)",
+                borderColor: agreed ? ROSE : appearance.color("#EDE7E3","borderColor"),
                 backgroundColor: agreed ? ROSE : "transparent",
                 alignItems: "center", justifyContent: "center", marginTop: 1 }}>
-                {agreed && <Text style={{ color: "#FFF", fontSize: 13, fontWeight: "800" }}>✓</Text>}
+                {agreed && <Text style={{ color: appearance.color("#29272B","color"), fontSize: 13, fontWeight: "800" }}>✓</Text>}
               </View>
-              <Text style={{ flex: 1, color: "rgba(255,255,255,0.55)", fontSize: 13, lineHeight: 20 }}>
+              <Text style={{ flex: 1, color: appearance.color("#777278","color"), fontSize: 13, lineHeight: 20 }}>
                 I agree to WeGoFit's{" "}
-                <Text style={{ color: ROSE, fontWeight: "700" }}>Terms of Service</Text>
+                <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>Terms of Service</Text>
                 {" "}and{" "}
-                <Text style={{ color: ROSE, fontWeight: "700" }}>Privacy Policy</Text>
+                <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>Privacy Policy</Text>
               </Text>
             </TouchableOpacity>
 
@@ -546,13 +644,13 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
                 shadowColor: ROSE, shadowRadius: 18, shadowOpacity: 0.45,
                 shadowOffset: { width: 0, height: 6 }, elevation: 8, marginBottom: 14 }}>
               {suBusy
-                ? <ActivityIndicator color="#FFF" />
-                : <Text style={{ color: "#FFF", fontWeight: "700", fontSize: 16, letterSpacing: 0.4 }}>Create My Account →</Text>
+                ? <ActivityIndicator color={appearance.color("#29272B","color")} />
+                : <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 16, letterSpacing: 0.4 }}>Create My Account →</Text>
               }
             </TouchableOpacity>
 
             <TouchableOpacity onPress={onBack} style={{ alignItems: "center", paddingVertical: 8 }}>
-              <Text style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, fontWeight: "600" }}>‹ Back</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600" }}>‹ Back</Text>
             </TouchableOpacity>
 
           </ScrollView>
@@ -564,6 +662,7 @@ export function AccountCreationScreen({ onNext, onBack, pendingGoal, pendingAbou
 
 
 export function PreAuthAboutYouScreen({ onNext, onBack, initialData }) {
+  const appearance = useAppearance();
   // ── value arrays (defined before useState so we can compute initial indices) ──
   const AGE_VALUES  = Array.from({ length: 65 }, (_, i) => i + 16);   // 16–80
   const FEET_VALUES = Array.from({ length: 4  }, (_, i) => i + 4);    // 4–7
@@ -611,6 +710,9 @@ export function PreAuthAboutYouScreen({ onNext, onBack, initialData }) {
   const [wUnit,     setWUnit]     = useState("kg");
   const [gender,    setGender]    = useState(initialData?.gender || "male");
   const [activity,  setActivity]  = useState(initialData?.activity_level || "light");
+  // A vertical wheel sits inside a vertically scrollable form.  On Android the
+  // parent ScrollView otherwise wins the gesture before the wheel can scroll.
+  const [pageScrollEnabled, setPageScrollEnabled] = useState(true);
 
   const weightValues = wUnit === "kg" ? KG_VALUES : LBS_VALUES;
 
@@ -660,200 +762,135 @@ export function PreAuthAboutYouScreen({ onNext, onBack, initialData }) {
   }
 
   // ── Scroll Wheel component ─────────────────────────────────────────────────────
-  const WHEEL_ITEM_H = 44;
-  const WHEEL_VISIBLE = 5;
-  const WHEEL_H = WHEEL_ITEM_H * WHEEL_VISIBLE;
-
-  function ScrollWheel({ values, selectedIdx, onSelect, width = 80 }) {
-    const flatRef = useRef(null);
-    const isScrolling = useRef(false);
-
-    useEffect(() => {
-      if (flatRef.current) {
-        flatRef.current.scrollToOffset({ offset: selectedIdx * WHEEL_ITEM_H, animated: false });
-      }
-    }, []);
-
-    function onMomentumScrollEnd(e) {
-      const idx = Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM_H);
-      const clamped = Math.max(0, Math.min(values.length - 1, idx));
-      onSelect(clamped);
-      isScrolling.current = false;
-    }
-
-    function onScrollBeginDrag() { isScrolling.current = true; }
-
-    return (
-      <View style={{ width, height: WHEEL_H, overflow: "hidden", position: "relative" }}>
-        {/* Top fade */}
-        <LinearGradient
-          colors={["rgba(7,11,20,1)", "rgba(7,11,20,0)"]}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, height: WHEEL_ITEM_H * 2, zIndex: 2, pointerEvents: "none" }}
-        />
-        {/* Bottom fade */}
-        <LinearGradient
-          colors={["rgba(7,11,20,0)", "rgba(7,11,20,1)"]}
-          style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: WHEEL_ITEM_H * 2, zIndex: 2, pointerEvents: "none" }}
-        />
-        {/* Selection highlight */}
-        <View style={{
-          position: "absolute", top: WHEEL_ITEM_H * 2, left: 0, right: 0, height: WHEEL_ITEM_H,
-          borderTopWidth: 1.5, borderBottomWidth: 1.5,
-          borderColor: "rgba(255,107,53,0.45)", zIndex: 1, pointerEvents: "none",
-        }} />
-        <FlatList
-          ref={flatRef}
-          data={values}
-          keyExtractor={(_, i) => String(i)}
-          showsVerticalScrollIndicator={false}
-          snapToInterval={WHEEL_ITEM_H}
-          decelerationRate="fast"
-          onMomentumScrollEnd={onMomentumScrollEnd}
-          onScrollBeginDrag={onScrollBeginDrag}
-          contentContainerStyle={{ paddingVertical: WHEEL_ITEM_H * 2 }}
-          renderItem={({ item, index }) => {
-            const isSelected = index === selectedIdx;
-            return (
-              <View style={{ height: WHEEL_ITEM_H, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{
-                  fontSize: isSelected ? 22 : 16,
-                  fontWeight: isSelected ? "800" : "400",
-                  color: isSelected ? ROSE : "rgba(255,255,255,0.3)",
-                }}>
-                  {item}
-                </Text>
-              </View>
-            );
-          }}
-          getItemLayout={(_, index) => ({ length: WHEEL_ITEM_H, offset: WHEEL_ITEM_H * index, index })}
-        />
-      </View>
-    );
-  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#070B14" }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <Image
-        source={require('../../assets/coach-welcome.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "cover", opacity: 0.09 }}
+        source={require('../../assets/client-brand-photo.png')}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 0.09 }}
         fadeDuration={0}
       />
       <LinearGradient
-        colors={["rgba(7,11,20,0.75)", "rgba(7,11,20,0.88)", "rgba(7,11,20,0.95)", "rgba(7,11,20,1.0)"]}
+        colors={[appearance.color("rgba(255,249,245,0.75)","backgroundColor"), appearance.color("rgba(255,249,245,0.88)","backgroundColor"), appearance.color("rgba(255,249,245,0.95)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
         locations={[0, 0.3, 0.65, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
       <SafeAreaView style={{ flex: 1, paddingTop: 0 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingTop: 0 }}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          scrollEnabled={pageScrollEnabled}
+        >
           {/* Logo */}
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.PNG')} style={{ width: 220, height: 90, resizeMode: "contain" }} />
+            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
           </View>
           {/* Progress bar */}
           <Row style={{ gap: 6, marginBottom: 16 }}>
             {[0, 1, 2, 3].map(i => (
-              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= 2 ? C.green : C.cardLight }} />
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= 2 ? appearance.colors.green : appearance.colors.cardLight }} />
             ))}
           </Row>
           {/* Title */}
-          <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "800", textAlign: "center", marginBottom: 4, letterSpacing: -0.4 }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 22, fontWeight: "800", textAlign: "center", marginBottom: 4, letterSpacing: -0.4 }}>
             Build Your Personalized WeGoFit Plan
           </Text>
-          <Text style={{ color: C.grey, fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>
+          <Text style={{ color: appearance.colors.grey, fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>
             This helps us calculate your perfect targets
           </Text>
 
           {/* ── Age ── */}
-          <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
-            <Text style={{ color: C.grey, fontSize: 13, fontWeight: "700", marginBottom: 8 }}>🎂 Age</Text>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13, fontWeight: "700", marginBottom: 8 }}>🎂 Age</Text>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 }}>
-              <ScrollWheel values={AGE_VALUES} selectedIdx={ageIdx} onSelect={setAgeIdx} width={80} />
-              <Text style={{ color: C.grey, fontSize: 14, fontWeight: "600" }}>years</Text>
+              <ScrollWheel values={AGE_VALUES} selectedIdx={ageIdx} onSelect={setAgeIdx} width={80} onInteractionChange={setPageScrollEnabled} />
+              <Text style={{ color: appearance.colors.grey, fontSize: 14, fontWeight: "600" }}>years</Text>
             </View>
           </View>
 
           {/* ── Height ── */}
-          <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
-            <Text style={{ color: C.grey, fontSize: 13, fontWeight: "700", marginBottom: 8 }}>📏 Height</Text>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13, fontWeight: "700", marginBottom: 8 }}>📏 Height</Text>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
               <View style={{ alignItems: "center" }}>
-                <ScrollWheel values={FEET_VALUES} selectedIdx={feetIdx} onSelect={setFeetIdx} width={72} />
-                <Text style={{ color: C.grey, fontSize: 12, fontWeight: "600", marginTop: 4 }}>ft</Text>
+                <ScrollWheel values={FEET_VALUES} selectedIdx={feetIdx} onSelect={setFeetIdx} width={72} onInteractionChange={setPageScrollEnabled} />
+                <Text style={{ color: appearance.colors.grey, fontSize: 12, fontWeight: "600", marginTop: 4 }}>ft</Text>
               </View>
-              <Text style={{ color: "rgba(255,255,255,0.2)", fontSize: 28, marginBottom: 16 }}>·</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 28, marginBottom: 16 }}>·</Text>
               <View style={{ alignItems: "center" }}>
-                <ScrollWheel values={INCH_VALUES} selectedIdx={inchIdx} onSelect={setInchIdx} width={72} />
-                <Text style={{ color: C.grey, fontSize: 12, fontWeight: "600", marginTop: 4 }}>in</Text>
+                <ScrollWheel values={INCH_VALUES} selectedIdx={inchIdx} onSelect={setInchIdx} width={72} onInteractionChange={setPageScrollEnabled} />
+                <Text style={{ color: appearance.colors.grey, fontSize: 12, fontWeight: "600", marginTop: 4 }}>in</Text>
               </View>
-              <Text style={{ color: C.grey, fontSize: 12, marginBottom: 16, marginLeft: 4 }}>= {heightCm} cm</Text>
+              <Text style={{ color: appearance.colors.grey, fontSize: 12, marginBottom: 16, marginLeft: 4 }}>= {heightCm} cm</Text>
             </View>
           </View>
 
           {/* ── Current Weight ── */}
-          <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, padding: 16, marginBottom: 12 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <Text style={{ color: C.grey, fontSize: 13, fontWeight: "700" }}>⚖️ Current Weight</Text>
+              <Text style={{ color: appearance.colors.grey, fontSize: 13, fontWeight: "700" }}>⚖️ Current Weight</Text>
               {/* Unit toggle */}
-              <View style={{ flexDirection: "row", backgroundColor: C.cardLight, borderRadius: 8, overflow: "hidden" }}>
+              <View style={{ flexDirection: "row", backgroundColor: appearance.colors.cardLight, borderRadius: 8, overflow: "hidden" }}>
                 {["kg", "lbs"].map(u => (
                   <TouchableOpacity key={u} onPress={() => switchUnit(u)}
                     style={{ paddingHorizontal: 14, paddingVertical: 6, backgroundColor: wUnit === u ? ROSE : "transparent" }}>
-                    <Text style={{ color: wUnit === u ? "#FFF" : C.grey, fontWeight: "700", fontSize: 13 }}>{u}</Text>
+                    <Text style={{ color: wUnit === u ? appearance.color("#29272B","onAccent") : appearance.colors.grey, fontWeight: "700", fontSize: 13 }}>{u}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 }}>
-              <ScrollWheel values={weightValues} selectedIdx={cwIdx} onSelect={setCwIdx} width={90} />
-              <Text style={{ color: C.grey, fontSize: 14, fontWeight: "600" }}>{wUnit}</Text>
+              <ScrollWheel values={weightValues} selectedIdx={cwIdx} onSelect={setCwIdx} width={90} onInteractionChange={setPageScrollEnabled} />
+              <Text style={{ color: appearance.colors.grey, fontSize: 14, fontWeight: "600" }}>{wUnit}</Text>
             </View>
           </View>
 
           {/* ── Goal Weight ── */}
-          <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 16 }}>
+          <View style={{ backgroundColor: appearance.colors.card, borderRadius: 16, padding: 16, marginBottom: 16 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <Text style={{ color: C.grey, fontSize: 13, fontWeight: "700" }}>🎯 Goal Weight</Text>
-              <Text style={{ color: C.grey, fontSize: 11 }}>matches {wUnit} above</Text>
+              <Text style={{ color: appearance.colors.grey, fontSize: 13, fontWeight: "700" }}>🎯 Goal Weight</Text>
+              <Text style={{ color: appearance.colors.grey, fontSize: 11 }}>matches {wUnit} above</Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 }}>
-              <ScrollWheel values={weightValues} selectedIdx={gwIdx} onSelect={setGwIdx} width={90} />
-              <Text style={{ color: C.grey, fontSize: 14, fontWeight: "600" }}>{wUnit}</Text>
+              <ScrollWheel values={weightValues} selectedIdx={gwIdx} onSelect={setGwIdx} width={90} onInteractionChange={setPageScrollEnabled} />
+              <Text style={{ color: appearance.colors.grey, fontSize: 14, fontWeight: "600" }}>{wUnit}</Text>
             </View>
           </View>
 
           {/* ── Gender ── */}
-          <Text style={{ color: C.grey, fontSize: 12, marginBottom: 8, marginTop: 4 }}>Gender</Text>
+          <Text style={{ color: appearance.colors.grey, fontSize: 12, marginBottom: 8, marginTop: 4 }}>Gender</Text>
           <Row style={{ gap: 8, marginBottom: 14 }}>
             {["male", "female", "other"].map(g => (
               <TouchableOpacity key={g} onPress={() => setGender(g)}
-                style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", backgroundColor: gender === g ? C.green : C.cardLight }}>
-                <Text style={{ color: gender === g ? C.bg : C.grey, fontWeight: "600", fontSize: 13, textTransform: "capitalize" }}>{g}</Text>
+                style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", backgroundColor: gender === g ? appearance.colors.green : appearance.colors.cardLight }}>
+                <Text style={{ color: gender === g ? appearance.colors.bg : appearance.colors.grey, fontWeight: "600", fontSize: 13, textTransform: "capitalize" }}>{g}</Text>
               </TouchableOpacity>
             ))}
           </Row>
 
           {/* ── Activity Level ── */}
-          <Text style={{ color: C.grey, fontSize: 12, marginBottom: 8 }}>Activity level</Text>
+          <Text style={{ color: appearance.colors.grey, fontSize: 12, marginBottom: 8 }}>Activity level</Text>
           {ACTIVITIES.map(a => (
             <TouchableOpacity key={a.id} onPress={() => setActivity(a.id)} activeOpacity={0.8}
-              style={[S.card, { flexDirection: "row", alignItems: "center", marginBottom: 8, paddingVertical: 12, borderWidth: 1.5, borderColor: activity === a.id ? ROSE : "transparent" }]}>
+              style={[appearance.styles.card, { flexDirection: "row", alignItems: "center", marginBottom: 8, paddingVertical: 12, borderWidth: 1.5, borderColor: activity === a.id ? ROSE : "transparent" }]}>
               <Text style={{ fontSize: 20, marginRight: 12 }}>{a.emoji}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: C.text, fontWeight: "600", fontSize: 14 }}>{a.label}</Text>
-                <Text style={{ color: C.grey, fontSize: 12 }}>{a.desc}</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "600", fontSize: 14 }}>{a.label}</Text>
+                <Text style={{ color: appearance.colors.grey, fontSize: 12 }}>{a.desc}</Text>
               </View>
-              {activity === a.id && <Text style={{ color: ROSE, fontSize: 18 }}>✓</Text>}
+              {activity === a.id && <Text style={{ color: appearance.colors.accentText, fontSize: 18 }}>✓</Text>}
             </TouchableOpacity>
           ))}
 
           <Spacer h={16} />
 
           {/* ── Next button ── */}
-          <TouchableOpacity style={S.primaryBtn} onPress={handleFinish}>
-            <Text style={S.primaryBtnTxt}>Next →</Text>
+          <TouchableOpacity style={appearance.styles.primaryBtn} onPress={handleFinish}>
+            <Text style={appearance.styles.primaryBtnTxt}>Next →</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onBack} style={{ marginTop: 12, alignItems: "center" }}>
-            <Text style={{ color: C.grey, fontSize: 13 }}>← Back</Text>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13 }}>← Back</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>

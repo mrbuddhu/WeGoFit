@@ -19,7 +19,9 @@ function calcMacroTargets(dailyCalories, weight_kg, goal, challenge) {
     goal === "fitness"                                        ? 1.8 :
     goal === "maintain"                                       ? 1.6 :
                                                                 1.6;
-  const protein = Math.max(50, Math.round(weight_kg * proteinPerKg));
+  dailyCalories = Math.max(560, Number(dailyCalories) || 2000);
+  weight_kg = Math.max(1, Number(weight_kg) || 65);
+  const protein = Math.min(Math.max(50, Math.round(weight_kg * proteinPerKg)), Math.floor((dailyCalories - 560) / 4));
 
   const FAT_MIN  = 40;
   const CARB_MIN = 50;
@@ -46,13 +48,13 @@ function calcBMI(weight_kg, height_cm) {
 function getBMICategory(bmi) {
   if (bmi < 18.5) return {
     label:  "Underweight",
-    color:  "#3B82F6",
+    color:  "#12666E",
     emoji:  "💙",
     advice: "Let's build you up! Focus on nutritious meals and strength training — your transformation starts now!",
   };
   if (bmi < 25.0) return {
     label:  "Healthy Weight",
-    color:  "#10B981",
+    color:  "#256B28",
     emoji:  "🌟",
     advice: "You're in the healthy zone — amazing work! Let's maintain this and build even more strength and energy!",
   };
@@ -70,7 +72,7 @@ function getBMICategory(bmi) {
   };
   return {
     label:  "Very High BMI",
-    color:  "#F43F8E",
+    color:  "#A83208",
     emoji:  "🌸",
     advice: "Coach TinaBarks is in your corner every step of the way! Consistency beats perfection — let's build great habits one day at a time! 🌸",
   };
@@ -119,15 +121,20 @@ function calcWeeklyBurn(weight_kg, goal, challenge) {
   const perSessionBurn   = Math.round(weeklyBurnTarget / recommendedSessions / 50) * 50;
   return { weeklyBurnTarget, recommendedSessions, perSessionBurn };
 }
+function resolveWaterGoal(profile, calculated = 2) {
+  const custom = Number(profile?.water_goal_litres);
+  return Number.isFinite(custom) && custom >= 0.25 && custom <= 6 && Number.isInteger(custom * 4)
+    ? custom : calculated;
+}
 function calcTargets(profile) {
-  if (!profile) return { calories: 2000, protein: 150, carbs: 200, fat: 67, weeklyBurnTarget: 1500, recommendedSessions: 3, perSessionBurn: 500, waterGoal: 2.0 };
+  if (!profile || ![profile.weight_kg, profile.height_cm, profile.age].every(v => Number.isFinite(Number(v)) && Number(v) > 0)) return { calories: 2000, protein: 150, carbs: 200, fat: 67, weeklyBurnTarget: 1500, recommendedSessions: 3, perSessionBurn: 500, waterGoal: resolveWaterGoal(profile, 2.0) };
   const bmr  = calcBMR(profile.gender, profile.weight_kg, profile.height_cm, profile.age);
   const tdee = calcTDEE(bmr, profile.activity_level);
   const raw  = calcDailyTarget(tdee, profile.goal);
   const cal  = getSafeCalorieTarget(raw, profile.gender);
   const macros      = calcMacroTargets(cal, profile.weight_kg, profile.goal, profile.challenge);
   const burnTargets = calcWeeklyBurn(profile.weight_kg, profile.goal, profile.challenge);
-  const waterGoal   = calcWaterGoal(profile.weight_kg, profile.activity_level, profile.goal, profile.challenge);
+  const waterGoal   = resolveWaterGoal(profile, calcWaterGoal(profile.weight_kg, profile.activity_level, profile.goal, profile.challenge));
   return { calories: cal, ...macros, ...burnTargets, waterGoal };
 }
 function recalc(log) {
@@ -137,11 +144,11 @@ function recalc(log) {
     ...(log.meals?.dinner    || []),
     ...(log.meals?.snacks    || []),
   ];
-  const caloriesEaten  = Math.round(all.reduce((s, f) => s + (f.cal || 0), 0));
-  const protein_g      = Math.round(all.reduce((s, f) => s + (f.p   || 0), 0));
-  const carbs_g        = Math.round(all.reduce((s, f) => s + (f.c   || 0), 0));
-  const fat_g          = Math.round(all.reduce((s, f) => s + (f.f   || 0), 0));
-  const caloriesBurned = Math.round((log.exercise || []).reduce((s, e) => s + (e.caloriesBurned || 0), 0));
+  const caloriesEaten  = Math.round(all.reduce((s, f) => s + Number(f.calories ?? f.cal ?? 0), 0));
+  const protein_g      = Math.round(all.reduce((s, f) => s + Number(f.protein ?? f.protein_g ?? f.p ?? 0), 0));
+  const carbs_g        = Math.round(all.reduce((s, f) => s + Number(f.carbs ?? f.carbs_g ?? f.c ?? 0), 0));
+  const fat_g          = Math.round(all.reduce((s, f) => s + Number(f.fat ?? f.fat_g ?? f.f ?? 0), 0));
+  const caloriesBurned = Math.round((log.exercise || []).reduce((s, e) => s + Number(e.caloriesBurned ?? e.calories_burned ?? 0), 0));
   return {
     ...log,
     totals: {
@@ -161,7 +168,10 @@ function emptyLog(date) {
     totals: { caloriesEaten: 0, protein_g: 0, carbs_g: 0, fat_g: 0, caloriesBurned: 0, netCalories: 0, water_litres: 0 },
   };
 }
-function todayKey() { return new Date().toISOString().split("T")[0]; }
+function todayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
 function fmtDur(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return h > 0
@@ -169,8 +179,8 @@ function fmtDur(sec) {
     : `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
 }
 function fmtPace(kmh) {
-  if (!kmh || kmh <= 0) return "--:--";
-  const mpk = 60 / kmh, mi = Math.floor(mpk), si = Math.round((mpk - mi) * 60);
+  if (!Number.isFinite(kmh) || kmh <= 0) return "--:--";
+  const seconds = Math.round(3600 / kmh), mi = Math.floor(seconds / 60), si = seconds % 60;
   return `${mi}:${String(si).padStart(2,"0")}`;
 }
 function haversine(lat1, lon1, lat2, lon2) {
@@ -222,7 +232,7 @@ function getCalorieRangeNote(target, gender, goal, activityLevel) {
   }
   return {
     type:    "perfect",
-    color:   "#10B981",
+    color:   "#256B28",
     bgColor: "#ECFDF5",
     icon:    "✅",
     text:    "Perfect! Your calorie target is spot on for your goal. Stay consistent and results are coming! 🔥",
@@ -235,21 +245,21 @@ function getCalorieStatus(eaten, target) {
 
   if (eaten === 0) return {
     status:    "not_started",
-    color:     "#F43F8E",
+    color:     "#A83208",
     bgColor:   "#FFF5F7",
     emoji:     "🌅",
     label:     "Let's Go!",
     message:   "Log your first meal to get started today! 🍽️",
-    ringColor: "#F43F8E",
+    ringColor: "#FF5A1F",
   };
   if (absDiff <= 150) return {
     status:    "perfect",
-    color:     "#10B981",
+    color:     "#256B28",
     bgColor:   "#ECFDF5",
     emoji:     "🎯",
     label:     "On Target!",
     message:   "You're nailing it today — keep this energy going! 💪",
-    ringColor: "#10B981",
+    ringColor: "#4CAF50",
   };
   if (diff > 150 && diff <= 300) return {
     status:    "slightly_over",
@@ -280,28 +290,28 @@ function getCalorieStatus(eaten, target) {
   };
   if (diff < -300) return {
     status:    "under",
-    color:     "#3B82F6",
+    color:     "#12666E",
     bgColor:   "#EFF6FF",
     emoji:     "🍽️",
     label:     "Fuel Up!",
     message:   "You need more fuel! Eating too little slows your metabolism — eat up! 💙",
-    ringColor: "#3B82F6",
+    ringColor: "#20A9B5",
   };
   return {
     status:    "tracking",
-    color:     "#F43F8E",
+    color:     "#A83208",
     bgColor:   "#FFF5F7",
     emoji:     "📊",
     label:     "Tracking",
     message:   "Keep logging to see your progress! 📈",
-    ringColor: "#F43F8E",
+    ringColor: "#FF5A1F",
   };
 }
 
 export {
   calcBMR, calcTDEE, calcDailyTarget, calcMacroTargets,
   calcBMI, getBMICategory, getMinimumCalories, getSafeCalorieTarget,
-  calcWaterGoal, calcWeeklyBurn, calcTargets, recalc, emptyLog,
+  calcWaterGoal, resolveWaterGoal, calcWeeklyBurn, calcTargets, recalc, emptyLog,
   todayKey, fmtDur, fmtPace, haversine,
   getReferenceRange, getCalorieRangeNote, getCalorieStatus,
 };

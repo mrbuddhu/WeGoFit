@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+.env
+.env.*
+dist*/
+*.html
+*.zip
+*.apk
+*.aab
+*.jks
+*.keystore
+credentials.json
+.git/
+backend-test-runtime/
+
+/android/
+/ios/

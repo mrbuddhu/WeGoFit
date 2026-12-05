@@ -1,3 +1,4 @@
+import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect } from "react";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -5,7 +6,7 @@ import S from "../lib/styles";
 import { ROSE, ROSE_DIM, C, SH } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { calcTargets, todayKey } from "../utils/calculations";
-import { getMonday, isCurrentWeek } from "../utils/mealPlan";
+import { getMonday, isCurrentWeek, localDate, validateMealPlan } from "../utils/mealPlan";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../lib/supabase";
 import { MEAL_ICONS, MEAL_LABELS, DAYS_SHORT } from "../data/exercises";
@@ -33,26 +34,26 @@ Fat: ${targets.fat}g
 
 NUTRITIONIST RULES — MUST FOLLOW ALL:
 
-BREAKFAST (300-400 calories):
+BREAKFAST (25% of target calories):
 - High protein to reduce morning cravings
 - Complex carbs for sustained energy
 - No refined sugar or white bread
 - Examples: uji with milk, eggs with vegetables, oats with fruit, avocado with eggs, boiled sweet potato with eggs
-- Always include 1 glass of warm lemon water as a note (boosts metabolism)
+- Lemon water may be included as an optional drink; do not claim it boosts metabolism.
 
-LUNCH (400-500 calories):
+LUNCH (35% of target calories):
 - The largest meal of the day
 - Must include a LARGE serving of vegetables or salad (cucumber, carrots, beetroot, tomatoes, cabbage, sukuma wiki, spinach, kachumbari)
 - Lean protein: tilapia, chicken breast, boiled eggs, beans, lentils, ndengu
 - Complex carbs in MODERATE portion: ugali (small), brown rice, matoke, sweet potato
 - NO fried foods at lunch
 
-DINNER (300-400 calories — ALWAYS LIGHT):
+DINNER (25% of target calories):
 - Dinner must be the LIGHTEST meal of the day
 - No heavy carbs at dinner (no ugali, no rice, no posho, no matoke at dinner)
 - Focus on: lean protein + vegetables only
 
-SNACK (100-200 calories — MANDATORY DAILY):
+SNACK (15% of target calories):
 - Must include ONE fresh fruit every single day (rotate through the week)
 - Snack between lunch and dinner (3-4pm)
 
@@ -84,7 +85,7 @@ Include all 7 days: Monday through Sunday.`;
     if (res.status === 429) throw new Error("QUOTA_EXCEEDED");
     if (!res.ok) throw new Error("API_ERROR");
     const parsed = await res.json();
-    if (!parsed.days || !Array.isArray(parsed.days)) throw new Error("PARSE_ERROR");
+    validateMealPlan(parsed, targets.calories);
     const monday = getMonday(new Date());
     return {
       generatedAt: new Date().toISOString(),
@@ -94,7 +95,7 @@ Include all 7 days: Monday through Sunday.`;
       coachMessage: parsed.coachMessage || "Here is your personalised meal plan for this week!",
       days: (parsed.days || []).map((d, i) => ({
         ...d,
-        date: (() => { const dt = new Date(monday); dt.setDate(dt.getDate() + i); return dt.toISOString().split("T")[0]; })(),
+        date: (() => { const dt = new Date(monday + "T12:00:00"); dt.setDate(dt.getDate() + i); return localDate(dt); })(),
       })),
     };
   } catch (err) {
@@ -105,6 +106,7 @@ Include all 7 days: Monday through Sunday.`;
 }
 
 export function MealPlannerScreen({ navigation, nutritionSubBar }) {
+  const appearance = useAppearance();
   const { profile, mealPlan, saveMealPlan, addFood, isPremium } = useContext(Ctx);
   const { theme } = useTheme();
   const targets = calcTargets(profile);
@@ -139,8 +141,8 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
   }
 
   const PLAN_ERR_MSGS = {
-    NO_KEY:         "API key needed. Go to Profile → Settings → AI Search Key to add yours.",
-    INVALID_KEY:    "Invalid API key. Check Profile → Settings → AI Search Key.",
+    NO_KEY:         "The AI service is not configured. Please contact support or use the food lists.",
+    INVALID_KEY:    "Your AI session could not be authorized. Sign in again or contact support.",
     QUOTA_EXCEEDED: "Daily AI limit reached. Try again tomorrow.",
     TIMEOUT:        "Request timed out — the plan can take up to 30s. Check your connection and try again.",
     API_ERROR:      "AI service unavailable. Please try again.",
@@ -196,14 +198,14 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
   if (!isPremium) {
     return (
-      <SafeAreaView style={S.screen}>
+      <SafeAreaView style={appearance.styles.screen}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
-          <Text style={[S.heading, { marginBottom: 4 }]}>Weekly Meal Plan</Text>
-          <Text style={{ color: C.grey, fontSize: 13, marginBottom: 20 }}>By Coach TinaBarks</Text>
-          <View style={{ backgroundColor: "#FFF5F0", borderRadius: 20, padding: 28, alignItems: "center", borderWidth: 1, borderColor: ROSE_DIM }}>
+          <Text style={[appearance.styles.heading, { marginBottom: 4 }]}>Weekly Meal Plan</Text>
+          <Text style={{ color: appearance.colors.grey, fontSize: 13, marginBottom: 20 }}>By Coach TinaBarks</Text>
+          <View style={{ backgroundColor: appearance.color("#FFF5F0","backgroundColor"), borderRadius: 20, padding: 28, alignItems: "center", borderWidth: 1, borderColor: ROSE_DIM }}>
             <Text style={{ fontSize: 44, marginBottom: 16 }}>🔒</Text>
-            <Text style={{ color: C.text, fontWeight: "800", fontSize: 20, marginBottom: 8, textAlign: "center" }}>Premium Feature</Text>
-            <Text style={{ color: C.grey, fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 20 }}>
+            <Text style={{ color: appearance.colors.text, fontWeight: "800", fontSize: 20, marginBottom: 8, textAlign: "center" }}>Premium Feature</Text>
+            <Text style={{ color: appearance.colors.grey, fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 20 }}>
               Upgrade to WeGoFit Premium to get your personalised 7-day East African meal plan powered by AI Coach TinaBarks.
             </Text>
             {[
@@ -213,13 +215,13 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
               "Log meals directly to diary",
             ].map(f => (
               <Row key={f} style={{ marginBottom: 8 }}>
-                <Text style={{ color: "#22C55E", marginRight: 8 }}>✓</Text>
-                <Text style={{ color: C.text, fontSize: 14 }}>{f}</Text>
+                <Text style={{ color: appearance.color("#256B28","color"), marginRight: 8 }}>✓</Text>
+                <Text style={{ color: appearance.colors.text, fontSize: 14 }}>{f}</Text>
               </Row>
             ))}
             <TouchableOpacity onPress={() => navigation?.navigate("Profile")}
               style={{ backgroundColor: ROSE, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 32, marginTop: 20 }}>
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>Upgrade to Premium →</Text>
+              <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>Upgrade to Premium →</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -228,14 +230,14 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
   }
 
   return (
-    <SafeAreaView style={S.screen}>
+    <SafeAreaView style={appearance.styles.screen}>
       {nutritionSubBar || null}
       {/* Toast */}
       {!!toast && (
         <View style={{ position: "absolute", top: 60, left: 20, right: 20, zIndex: 999,
-          backgroundColor: "#1A1A1A", borderRadius: 12, padding: 14, alignItems: "center",
-          shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
-          <Text style={{ color: "#FFF", fontWeight: "700", fontSize: 14 }}>{toast}</Text>
+          backgroundColor: appearance.color("#1A1A1A","backgroundColor"), borderRadius: 12, padding: 14, alignItems: "center",
+          shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 14 }}>{toast}</Text>
         </View>
       )}
 
@@ -246,14 +248,14 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
             style={{ flexDirection: "row", alignItems: "center", marginBottom: 12, alignSelf: "flex-start" }}>
             <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.cardLight,
               alignItems: "center", justifyContent: "center", marginRight: 8 }}>
-              <Text style={{ color: ROSE, fontSize: 18 }}>‹</Text>
+              <Text style={{ color: appearance.colors.accentText, fontSize: 18 }}>‹</Text>
             </View>
-            <Text style={{ color: ROSE, fontWeight: "600", fontSize: 15 }}>Back</Text>
+            <Text style={{ color: appearance.colors.accentText, fontWeight: "600", fontSize: 15 }}>Back</Text>
           </TouchableOpacity>
         )}
         <Row style={{ justifyContent: "space-between", marginBottom: 4 }}>
           <View>
-            <Text style={[S.heading, { color: theme.text }]}>Weekly Meal Plan</Text>
+            <Text style={[appearance.styles.heading, { color: theme.text }]}>Weekly Meal Plan</Text>
             <Text style={{ color: theme.textSub, fontSize: 13 }}>By Coach TinaBarks</Text>
           </View>
           <Text style={{ fontSize: 28 }}>🗓️</Text>
@@ -263,14 +265,14 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
         {/* GENERATING STATE */}
         {generating && (
-          <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 28, alignItems: "center",
+          <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 28, alignItems: "center",
             borderWidth: 1, borderColor: ROSE_DIM, marginBottom: 16 }}>
             <Text style={{ fontSize: 36, marginBottom: 12 }}>🌸</Text>
-            <Text style={{ color: C.text, fontWeight: "800", fontSize: 18, marginBottom: 8 }}>
+            <Text style={{ color: appearance.colors.text, fontWeight: "800", fontSize: 18, marginBottom: 8 }}>
               Coach TinaBarks is cooking...
             </Text>
             <ActivityIndicator color={ROSE} style={{ marginBottom: 16 }} />
-            <Text style={{ color: C.grey, fontSize: 13, marginBottom: 20, textAlign: "center" }}>
+            <Text style={{ color: appearance.colors.grey, fontSize: 13, marginBottom: 20, textAlign: "center" }}>
               Creating your personalised East African meal plan...
             </Text>
             {GEN_STEPS.map((step, i) => (
@@ -278,7 +280,7 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
                 <Text style={{ fontSize: 14, marginRight: 8, width: 20 }}>
                   {i < genStep ? "✅" : i === genStep ? "⏳" : "○"}
                 </Text>
-                <Text style={{ color: i <= genStep ? C.text : C.greyDim, fontSize: 14 }}>{step}</Text>
+                <Text style={{ color: i <= genStep ? appearance.colors.text : appearance.colors.greyDim, fontSize: 14 }}>{step}</Text>
               </Row>
             ))}
           </View>
@@ -286,13 +288,13 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
         {/* ERROR */}
         {!!genError && !generating && (
-          <View style={{ backgroundColor: "rgba(239,68,68,0.08)", borderRadius: 14, padding: 16, marginBottom: 16,
-            borderWidth: 1, borderColor: "rgba(239,68,68,0.3)" }}>
-            <Text style={{ color: "#EF4444", fontSize: 14, textAlign: "center", marginBottom: 10 }}>{genError}</Text>
+          <View style={{ backgroundColor: appearance.color("rgba(239,68,68,0.08)","backgroundColor"), borderRadius: 14, padding: 16, marginBottom: 16,
+            borderWidth: 1, borderColor: appearance.color("rgba(239,68,68,0.3)","borderColor") }}>
+            <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 14, textAlign: "center", marginBottom: 10 }}>{genError}</Text>
             {genError.includes("API key") && (
               <TouchableOpacity onPress={() => navigation?.navigate("Profile")}
                 style={{ backgroundColor: ROSE, borderRadius: 10, paddingVertical: 10, alignItems: "center" }}>
-                <Text style={{ color: "#FFF", fontWeight: "700", fontSize: 13 }}>Go to Profile → Settings</Text>
+                <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 13 }}>Go to Profile → Settings</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -300,11 +302,11 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
         {/* NO PLAN YET */}
         {!hasValidPlan && !generating && (
-          <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 28, alignItems: "center",
+          <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 28, alignItems: "center",
             borderWidth: 1, borderColor: ROSE_DIM, marginBottom: 20 }}>
             <Text style={{ fontSize: 52, marginBottom: 16 }}>🗓️</Text>
-            <Text style={{ color: C.text, fontWeight: "800", fontSize: 20, marginBottom: 8 }}>No meal plan yet</Text>
-            <Text style={{ color: C.grey, fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 20 }}>
+            <Text style={{ color: appearance.colors.text, fontWeight: "800", fontSize: 20, marginBottom: 8 }}>No meal plan yet</Text>
+            <Text style={{ color: appearance.colors.grey, fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 20 }}>
               Let Coach TinaBarks create your personalised 7-day meal plan based on your goals and calorie targets.
             </Text>
             {[
@@ -314,15 +316,15 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
               "Ready in about 30 seconds",
             ].map(f => (
               <Row key={f} style={{ alignSelf: "flex-start", marginBottom: 8 }}>
-                <Text style={{ color: "#22C55E", marginRight: 8 }}>✓</Text>
-                <Text style={{ color: C.text, fontSize: 14 }}>{f}</Text>
+                <Text style={{ color: appearance.color("#256B28","color"), marginRight: 8 }}>✓</Text>
+                <Text style={{ color: appearance.colors.text, fontSize: 14 }}>{f}</Text>
               </Row>
             ))}
             <TouchableOpacity onPress={handleGenerate}
               style={{ backgroundColor: ROSE, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 32,
                 marginTop: 20, width: "100%", alignItems: "center",
                 shadowColor: ROSE, shadowRadius: 10, shadowOpacity: 0.3, shadowOffset: { width: 0, height: 4 } }}>
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 17 }}>Generate My Meal Plan</Text>
+              <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 17 }}>Generate My Meal Plan</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -331,16 +333,16 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
         {hasValidPlan && !generating && (
           <>
             {/* Coach message card */}
-            <View style={{ backgroundColor: "#111827", borderRadius: 16, padding: 16, marginBottom: 16,
-              borderLeftWidth: 4, borderLeftColor: ROSE, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }}>
+            <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16, marginBottom: 16,
+              borderLeftWidth: 4, borderLeftColor: ROSE, borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
               <Row style={{ marginBottom: 8 }}>
                 <Text style={{ fontSize: 20, marginRight: 8 }}>🌸</Text>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>Coach TinaBarks</Text>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15 }}>Coach TinaBarks</Text>
               </Row>
-              <Text style={{ color: C.grey, fontSize: 13, lineHeight: 20, marginBottom: 8 }}>
+              <Text style={{ color: appearance.colors.grey, fontSize: 13, lineHeight: 20, marginBottom: 8 }}>
                 {mealPlan.coachMessage}
               </Text>
-              <Text style={{ color: C.greyDim, fontSize: 11 }}>
+              <Text style={{ color: appearance.colors.greyDim, fontSize: 11 }}>
                 Generated: {new Date(mealPlan.generatedAt).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
               </Text>
             </View>
@@ -351,21 +353,21 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
               {DAYS_SHORT.map((d, i) => (
                 <TouchableOpacity key={d} onPress={() => setActiveDay(i)}
                   style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
-                    backgroundColor: activeDay === i ? ROSE : C.cardLight,
-                    borderWidth: 1, borderColor: activeDay === i ? ROSE : "rgba(255,255,255,0.08)" }}>
-                  <Text style={{ color: activeDay === i ? "#FFF" : C.text, fontWeight: "700", fontSize: 13 }}>{d}</Text>
+                    backgroundColor: activeDay === i ? ROSE : appearance.colors.cardLight,
+                    borderWidth: 1, borderColor: activeDay === i ? ROSE : appearance.color("#EDE7E3","borderColor") }}>
+                  <Text style={{ color: activeDay === i ? appearance.color("#29272B","onAccent") : appearance.colors.text, fontWeight: "700", fontSize: 13 }}>{d}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
 
             {/* Day macro summary */}
             {currentDay && (
-              <View style={{ backgroundColor: "rgba(255,107,53,0.08)", borderRadius: 12, padding: 12, marginBottom: 12,
+              <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.08)","backgroundColor"), borderRadius: 12, padding: 12, marginBottom: 12,
                 borderWidth: 1, borderColor: ROSE_DIM }}>
-                <Text style={{ color: C.text, fontWeight: "700", fontSize: 13, marginBottom: 4 }}>
+                <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 13, marginBottom: 4 }}>
                   {currentDay.day} — Total: {currentDay.totalCalories?.toLocaleString()} cal
                 </Text>
-                <Text style={{ color: C.grey, fontSize: 12 }}>
+                <Text style={{ color: appearance.colors.grey, fontSize: 12 }}>
                   P:{currentDay.totalProtein}g  C:{currentDay.totalCarbs}g  F:{currentDay.totalFat}g
                 </Text>
               </View>
@@ -373,13 +375,13 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
             {/* Coach tip */}
             {currentDay?.coachTip && (
-              <View style={{ backgroundColor: "rgba(255,107,53,0.08)", borderRadius: 14, padding: 14, marginBottom: 14,
-                borderLeftWidth: 4, borderLeftColor: "#F59E0B", borderWidth: 1, borderColor: "rgba(253,230,138,0.2)" }}>
+              <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.08)","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 14,
+                borderLeftWidth: 4, borderLeftColor: appearance.color("#F59E0B","borderLeftColor"), borderWidth: 1, borderColor: appearance.color("rgba(253,230,138,0.2)","borderColor") }}>
                 <Row style={{ marginBottom: 4 }}>
                   <Text style={{ fontSize: 16, marginRight: 6 }}>💡</Text>
-                  <Text style={{ color: "#F59E0B", fontWeight: "700", fontSize: 13 }}>Coach Tip</Text>
+                  <Text style={{ color: appearance.color("#F59E0B","color"), fontWeight: "700", fontSize: 13 }}>Coach Tip</Text>
                 </Row>
-                <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, lineHeight: 20 }}>{currentDay.coachTip}</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, lineHeight: 20 }}>{currentDay.coachTip}</Text>
               </View>
             )}
 
@@ -391,26 +393,26 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
               const logKey    = `${currentDay.day}_${mealKey}`;
               const isLogged  = logged[logKey];
               return (
-                <View key={mealKey} style={{ backgroundColor: "#111827", borderRadius: 16, padding: 16,
-                  marginBottom: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)",
-                  shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
+                <View key={mealKey} style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16,
+                  marginBottom: 14, borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
+                  shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
                   {/* Meal header */}
                   <Row style={{ justifyContent: "space-between", marginBottom: 8 }}>
                     <Row>
                       <Text style={{ fontSize: 20, marginRight: 8 }}>{MEAL_ICONS[mealKey]}</Text>
-                      <Text style={{ color: C.grey, fontWeight: "700", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 }}>
+                      <Text style={{ color: appearance.colors.grey, fontWeight: "700", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 }}>
                         {MEAL_LABELS[mealKey]}
                       </Text>
                     </Row>
-                    <Text style={{ color: ROSE, fontWeight: "800", fontSize: 15 }}>{meal.calories} cal</Text>
+                    <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 15 }}>{meal.calories} cal</Text>
                   </Row>
-                  <Text style={{ color: C.text, fontWeight: "700", fontSize: 16, marginBottom: 6 }}>{meal.name}</Text>
-                  <Text style={{ color: C.grey, fontSize: 13, lineHeight: 20, marginBottom: meal.nutritionistNote ? 8 : 10 }}>{meal.description}</Text>
+                  <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 16, marginBottom: 6 }}>{meal.name}</Text>
+                  <Text style={{ color: appearance.colors.grey, fontSize: 13, lineHeight: 20, marginBottom: meal.nutritionistNote ? 8 : 10 }}>{meal.description}</Text>
 
                   {!!meal.nutritionistNote && (
-                    <View style={{ backgroundColor: "rgba(16,185,129,0.1)", borderRadius: 8, padding: 10,
-                      marginBottom: 10, borderLeftWidth: 3, borderLeftColor: "#10B981" }}>
-                      <Text style={{ color: "#10B981", fontSize: 12, fontStyle: "italic" }}>
+                    <View style={{ backgroundColor: appearance.color("rgba(16,185,129,0.1)","backgroundColor"), borderRadius: 8, padding: 10,
+                      marginBottom: 10, borderLeftWidth: 3, borderLeftColor: appearance.color("#4CAF50","borderLeftColor") }}>
+                      <Text style={{ color: appearance.color("#256B28","color"), fontSize: 12, fontStyle: "italic" }}>
                         🥗 {meal.nutritionistNote}
                       </Text>
                     </View>
@@ -418,34 +420,34 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
                   {/* Stats row */}
                   <Row style={{ gap: 12, marginBottom: 12 }}>
-                    <Text style={{ color: C.grey, fontSize: 12 }}>⏱ {meal.prepTime}</Text>
-                    <Text style={{ color: "#6366F1", fontSize: 12, fontWeight: "600" }}>P:{meal.protein}g</Text>
-                    <Text style={{ color: "#F59E0B", fontSize: 12, fontWeight: "600" }}>C:{meal.carbs}g</Text>
-                    <Text style={{ color: ROSE, fontSize: 12, fontWeight: "600" }}>F:{meal.fat}g</Text>
+                    <Text style={{ color: appearance.colors.grey, fontSize: 12 }}>⏱ {meal.prepTime}</Text>
+                    <Text style={{ color: appearance.color("#6366F1","color"), fontSize: 12, fontWeight: "600" }}>P:{meal.protein}g</Text>
+                    <Text style={{ color: appearance.color("#F59E0B","color"), fontSize: 12, fontWeight: "600" }}>C:{meal.carbs}g</Text>
+                    <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "600" }}>F:{meal.fat}g</Text>
                   </Row>
 
                   {/* Ingredients toggle */}
                   <TouchableOpacity onPress={() => toggleExpand(expandKey)}
                     style={{ flexDirection: "row", alignItems: "center", marginBottom: expanded[expandKey] ? 10 : 0 }}>
-                    <Text style={{ color: ROSE, fontSize: 13, fontWeight: "600", marginRight: 4 }}>
+                    <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "600", marginRight: 4 }}>
                       {expanded[expandKey] ? "▲" : "▼"} Ingredients
                     </Text>
-                    <Text style={{ color: C.grey, fontSize: 12 }}>({(meal.ingredients || []).length} items)</Text>
+                    <Text style={{ color: appearance.colors.grey, fontSize: 12 }}>({(meal.ingredients || []).length} items)</Text>
                   </TouchableOpacity>
                   {expanded[expandKey] && (
-                    <View style={{ backgroundColor: C.bgSecondary, borderRadius: 10, padding: 12, marginBottom: 10 }}>
+                    <View style={{ backgroundColor: appearance.colors.bgSecondary, borderRadius: 10, padding: 12, marginBottom: 10 }}>
                       {(meal.ingredients || []).map((ing, idx) => (
-                        <Text key={idx} style={{ color: C.text, fontSize: 13, marginBottom: 3 }}>• {ing}</Text>
+                        <Text key={idx} style={{ color: appearance.colors.text, fontSize: 13, marginBottom: 3 }}>• {ing}</Text>
                       ))}
                     </View>
                   )}
 
                   {/* Log button */}
                   <TouchableOpacity onPress={() => logMeal(currentDay, mealKey)} disabled={isLogged}
-                    style={{ borderWidth: 1.5, borderColor: isLogged ? "#22C55E" : ROSE, borderRadius: 12,
+                    style={{ borderWidth: 1.5, borderColor: isLogged ? appearance.color("#4CAF50","borderColor") : ROSE, borderRadius: 12,
                       paddingVertical: 10, alignItems: "center",
-                      backgroundColor: isLogged ? "rgba(16,185,129,0.1)" : "transparent" }}>
-                    <Text style={{ color: isLogged ? "#22C55E" : ROSE, fontWeight: "700", fontSize: 14 }}>
+                      backgroundColor: isLogged ? appearance.color("rgba(16,185,129,0.1)","backgroundColor") : "transparent" }}>
+                    <Text style={{ color: isLogged ? appearance.color("#256B28","color") : ROSE, fontWeight: "700", fontSize: 14 }}>
                       {isLogged ? "✅ Logged Today" : `+ Log This Meal`}
                     </Text>
                   </TouchableOpacity>
@@ -455,29 +457,29 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
             {/* Day nutrition summary */}
             {currentDay && (
-              <View style={{ backgroundColor: "#111827", borderRadius: 16, padding: 16, marginBottom: 16,
-                borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }}>
+              <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16, marginBottom: 16,
+                borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
                 <Row style={{ marginBottom: 14 }}>
                   <Text style={{ fontSize: 18, marginRight: 8 }}>📊</Text>
-                  <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>Day Summary</Text>
+                  <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15 }}>Day Summary</Text>
                 </Row>
                 {[
                   { label: "Calories", val: currentDay.totalCalories, target: targets.calories, unit: "cal", color: ROSE },
-                  { label: "Protein",  val: currentDay.totalProtein,  target: targets.protein,  unit: "g",   color: "#6366F1" },
-                  { label: "Carbs",    val: currentDay.totalCarbs,    target: targets.carbs,    unit: "g",   color: "#F59E0B" },
-                  { label: "Fat",      val: currentDay.totalFat,      target: targets.fat,      unit: "g",   color: "#10B981" },
+                  { label: "Protein",  val: currentDay.totalProtein,  target: targets.protein,  unit: "g",   color: appearance.color("#6366F1","color") },
+                  { label: "Carbs",    val: currentDay.totalCarbs,    target: targets.carbs,    unit: "g",   color: appearance.color("#F59E0B","color") },
+                  { label: "Fat",      val: currentDay.totalFat,      target: targets.fat,      unit: "g",   color: appearance.color("#256B28","color") },
                 ].map(m => {
                   const pct = Math.min((m.val || 0) / Math.max(m.target, 1), 1);
                   const ok  = Math.abs((m.val || 0) - m.target) < m.target * 0.1;
                   return (
                     <View key={m.label} style={{ marginBottom: 12 }}>
                       <Row style={{ justifyContent: "space-between", marginBottom: 4 }}>
-                        <Text style={{ color: C.text, fontSize: 13 }}>{m.label}</Text>
-                        <Text style={{ color: C.grey, fontSize: 12 }}>
+                        <Text style={{ color: appearance.colors.text, fontSize: 13 }}>{m.label}</Text>
+                        <Text style={{ color: appearance.colors.grey, fontSize: 12 }}>
                           {m.val}{m.unit} / {m.target}{m.unit} {ok ? "✓" : ""}
                         </Text>
                       </Row>
-                      <View style={{ height: 6, backgroundColor: C.cardLight, borderRadius: 3 }}>
+                      <View style={{ height: 6, backgroundColor: appearance.colors.cardLight, borderRadius: 3 }}>
                         <View style={{ height: 6, borderRadius: 3, backgroundColor: m.color, width: `${pct * 100}%` }} />
                       </View>
                     </View>
@@ -487,21 +489,21 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
             )}
 
             {/* Weekly mini calendar */}
-            <View style={{ backgroundColor: "#111827", borderRadius: 16, padding: 16, marginBottom: 16,
-              borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }}>
-              <Text style={{ color: C.text, fontWeight: "700", fontSize: 15, marginBottom: 12 }}>Week Overview</Text>
+            <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16, marginBottom: 16,
+              borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
+              <Text style={{ color: appearance.colors.text, fontWeight: "700", fontSize: 15, marginBottom: 12 }}>Week Overview</Text>
               <Row style={{ justifyContent: "space-between" }}>
                 {mealPlan.days.map((d, i) => {
                   const diff = Math.abs((d.totalCalories || 0) - (mealPlan.dailyCalorieTarget || targets.calories));
-                  const col  = diff < 100 ? "#22C55E" : diff < 200 ? "#F59E0B" : "#EF4444";
+                  const col  = diff < 100 ? "#4CAF50" : diff < 200 ? "#F59E0B" : "#EF4444";
                   return (
                     <TouchableOpacity key={i} onPress={() => setActiveDay(i)}
                       style={{ alignItems: "center", flex: 1 }}>
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: col, marginBottom: 4 }} />
-                      <Text style={{ color: activeDay === i ? ROSE : C.grey, fontSize: 10, fontWeight: activeDay === i ? "800" : "400" }}>
+                      <Text style={{ color: activeDay === i ? ROSE : appearance.colors.grey, fontSize: 10, fontWeight: activeDay === i ? "800" : "400" }}>
                         {DAYS_SHORT[i]}
                       </Text>
-                      <Text style={{ color: C.greyDim, fontSize: 9, marginTop: 1 }}>{d.totalCalories || 0}</Text>
+                      <Text style={{ color: appearance.colors.greyDim, fontSize: 9, marginTop: 1 }}>{d.totalCalories || 0}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -510,9 +512,9 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
             {/* Action buttons */}
             <TouchableOpacity onPress={handleConfirmRegenerate}
-              style={{ borderWidth: 1.5, borderColor: C.greyDim, borderRadius: 14, paddingVertical: 14,
+              style={{ borderWidth: 1.5, borderColor: appearance.colors.greyDim, borderRadius: 14, paddingVertical: 14,
                 alignItems: "center", marginBottom: 10 }}>
-              <Text style={{ color: C.grey, fontWeight: "700", fontSize: 15 }}>Regenerate Plan</Text>
+              <Text style={{ color: appearance.colors.grey, fontWeight: "700", fontSize: 15 }}>Regenerate Plan</Text>
             </TouchableOpacity>
           </>
         )}
@@ -523,6 +525,7 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
 
 // ─── BADGE CARD ───────────────────────────────────────────────────────────────
 export function BadgeCard({ badge, size = "medium", unlocked = false, showName = true, isNew = false, onPress }) {
+  const appearance = useAppearance();
   const sizes = { small: { card: 70, emoji: 28, font: 9 }, medium: { card: 100, emoji: 42, font: 11 }, large: { card: 130, emoji: 58, font: 13 } };
   const s = sizes[size] || sizes.medium;
   const rarity = RARITY_CONFIG[badge.rarity] || RARITY_CONFIG.common;
@@ -545,16 +548,16 @@ export function BadgeCard({ badge, size = "medium", unlocked = false, showName =
       </View>
       {unlocked && isNew && (
         <View style={{ position: "absolute", top: -4, right: -4,
-          backgroundColor: "#EF4444", borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 }}>
-          <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "800" }}>NEW!</Text>
+          backgroundColor: appearance.color("#EF4444","backgroundColor"), borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 9, fontWeight: "800" }}>NEW!</Text>
         </View>
       )}
       {showName && (
-        <Text style={{ fontSize: s.font, fontWeight: "700", color: unlocked ? "#1A1A1A" : "#AAAAAA",
+        <Text style={{ fontSize: s.font, fontWeight: "700", color: unlocked ? appearance.color("#1A1A1A","color") : appearance.color("#AAAAAA","color"),
           textAlign: "center", marginTop: 6, lineHeight: s.font + 3 }}>{badge.name}</Text>
       )}
       {showName && size !== "small" && (
-        <Text style={{ fontSize: s.font - 1, color: unlocked ? "#888" : "#CCC",
+        <Text style={{ fontSize: s.font - 1, color: unlocked ? appearance.color("#777278","color") : appearance.color("#777278","color"),
           textAlign: "center", marginTop: 2, fontStyle: "italic", lineHeight: s.font + 2 }}>{badge.tagline}</Text>
       )}
     </TouchableOpacity>

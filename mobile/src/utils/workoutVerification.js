@@ -1,4 +1,8 @@
 const WORKOUT_THRESHOLDS = {
+  indoor_cardio: { minDistance_km: 0, minAvgSpeed_kmh: 0, maxAvgSpeed_kmh: 999, minSteps: 200, minDuration_sec: 300, usesGPS: false, usesPedometer: true },
+  strength: { minDistance_km: 0, minAvgSpeed_kmh: 0, maxAvgSpeed_kmh: 999, minSteps: 0, minDuration_sec: 30, usesGPS: false, usesPedometer: false },
+  recovery: { minDistance_km: 0, minAvgSpeed_kmh: 0, maxAvgSpeed_kmh: 999, minSteps: 0, minDuration_sec: 30, usesGPS: false, usesPedometer: false },
+  timer: { minDistance_km: 0, minAvgSpeed_kmh: 0, maxAvgSpeed_kmh: 999, minSteps: 0, minDuration_sec: 30, usesGPS: false, usesPedometer: false },
   running:  { minDistance_km: 0.5,  minAvgSpeed_kmh: 4.0,  maxAvgSpeed_kmh: 25.0, minSteps: 600, minDuration_sec: 120, usesGPS: true,  usesPedometer: true  },
   cycling:  { minDistance_km: 1.0,  minAvgSpeed_kmh: 8.0,  maxAvgSpeed_kmh: 60.0, minSteps: 0,   minDuration_sec: 180, usesGPS: true,  usesPedometer: false },
   walking:  { minDistance_km: 0.3,  minAvgSpeed_kmh: 2.0,  maxAvgSpeed_kmh: 8.0,  minSteps: 400, minDuration_sec: 120, usesGPS: true,  usesPedometer: true  },
@@ -10,7 +14,7 @@ const WORKOUT_THRESHOLDS = {
 };
 
 function getWorkoutThreshold(workoutType) {
-  return WORKOUT_THRESHOLDS[(workoutType || "").toLowerCase()] || WORKOUT_THRESHOLDS.hiit;
+  return WORKOUT_THRESHOLDS[(workoutType || "").toLowerCase()] || WORKOUT_THRESHOLDS.timer;
 }
 
 function fmtDurationSec(s) {
@@ -72,7 +76,7 @@ function calculateIntegrityScore({ workoutType, distance_km, avgSpeed_kmh, durat
       checks.push({ label: "Steps", value: `${stepCount.toLocaleString()} steps`, passed: true, points: 25 });
     } else if (stepCount === 0) {
       score += 12;
-      checks.push({ label: "Steps", value: "Sensor unavailable", passed: null, points: 12 });
+      checks.push({ label: "Steps", value: "No steps recorded", passed: null, points: 12 });
     } else {
       checks.push({ label: "Steps", value: `${stepCount} steps (min ${t.minSteps})`, passed: false, points: 0 });
     }
@@ -82,7 +86,10 @@ function calculateIntegrityScore({ workoutType, distance_km, avgSpeed_kmh, durat
   }
 
   const vehicleFlag = checks.some(c => c.flag === "POSSIBLE_VEHICLE");
-  const isVerified  = score >= 60;
+  const movementPassed = t.usesGPS
+    ? distance_km >= t.minDistance_km && avgSpeed_kmh >= t.minAvgSpeed_kmh
+    : t.usesPedometer && stepCount >= t.minSteps;
+  const isVerified = score >= 60 && durPassed && movementPassed && !vehicleFlag;
   return {
     score,
     maxScore:    100,

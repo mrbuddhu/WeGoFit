@@ -1,5 +1,5 @@
 function isRealWorkout(ex) {
-  return ex && ex.verified === true && (ex.caloriesBurned || 0) > 0;
+  return ex && ex.verified === true && (ex.caloriesBurned ?? ex.calories_burned ?? 0) > 0;
 }
 
 async function getAllWorkoutSessions(userId) {
@@ -59,11 +59,15 @@ function calcStreak(sessions) {
   if (!sessions.length) return 0;
   const dates = [...new Set(sessions.map(s => s.date))].sort().reverse();
   let streak = 0;
-  const today = new Date().toISOString().split("T")[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+  const localKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = localKey(new Date());
+  const previousDay = new Date(); previousDay.setDate(previousDay.getDate() - 1);
+  const yesterday = localKey(previousDay);
   if (dates[0] !== today && dates[0] !== yesterday) return 0;
   for (let i = 0; i < dates.length; i++) {
-    const expected = new Date(Date.now() - i * 86400000).toISOString().split("T")[0];
+    const start = new Date(dates[0] + "T12:00:00");
+    start.setDate(start.getDate() - i);
+    const expected = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
     if (dates[i] === expected) streak++;
     else break;
   }
@@ -99,11 +103,11 @@ function calcTrend(sessions) {
 
 function getWorkoutTypeColor(name) {
   const colors = {
-    running: "#F43F8E", cycling: "#3B82F6", walking: "#10B981",
-    hiking: "#F59E0B", hiit: "#FB923C", dancing: "#EC4899",
-    jumprope: "#7C3AED", squats: "#14B8A6",
+    running: "#FF5A1F", cycling: "#20A9B5", walking: "#4CAF50",
+    hiking: "#F59E0B", hiit: "#FB923C", dancing: "#20A9B5",
+    jumprope: "#20A9B5", squats: "#14B8A6",
   };
-  return colors[(name || "").toLowerCase()] || "#FF6B35";
+  return colors[(name || "").toLowerCase()] || "#FF5A1F";
 }
 
 function getWorkoutEmoji(name) {

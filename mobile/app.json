@@ -1,16 +1,16 @@
 {
   "expo": {
     "name": "WeGoFit",
-    "slug": "wegofit",
-    "version": "1.0.0",
+    "slug": "WeGoFit",
+    "version": "1.0.5",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "scheme": "wegofit",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#070B14"
+      "resizeMode": "contain",
+      "backgroundColor": "#FFF9F5"
     },
     "plugins": [
       [
@@ -23,31 +23,43 @@
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#FF6B35"
+          "color": "#FF5A1F"
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow WeGoFit to access a photo for your profile picture.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.wegofit.mobile",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "WeGoFit uses your location to track outdoor workouts.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "WeGoFit uses your location to track outdoor workout routes.",
-        "NSMotionUsageDescription": "WeGoFit uses motion sensors to count steps and track workouts.",
-        "NSUserTrackingUsageDescription": "WeGoFit does not track you across apps. This permission is required by iOS and is not used.",
-        "UIUserInterfaceStyle": "Dark",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSMotionUsageDescription": "WeGoFit uses motion sensors to count steps and track workouts."
       },
       "splash": {
         "image": "./assets/splash.png",
-        "resizeMode": "cover",
-        "backgroundColor": "#070B14"
+        "resizeMode": "contain",
+        "backgroundColor": "#FFF9F5"
       }
     },
     "android": {
       "package": "app.wegofit.mobile",
-      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "versionCode": 17,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -58,33 +70,20 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#070B14"
+        "backgroundColor": "#29272B"
       },
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": false,
-          "data": [
-            {
-              "scheme": "wegofit"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        }
-      ],
       "splash": {
         "image": "./assets/splash.png",
-        "resizeMode": "cover",
-        "backgroundColor": "#070B14"
-      }
+        "resizeMode": "contain",
+        "backgroundColor": "#FFF9F5"
+      },
+      "softwareKeyboardLayoutMode": "resize"
     },
     "extra": {
       "eas": {
-        "projectId": "TODO-REPLACE-WITH-EAS-PROJECT-ID-AFTER-EAS-LOGIN"
+        "projectId": "9f230f51-cb8a-4490-9262-42e33b5448cf"
       }
-    }
+    },
+    "owner": "tbarks"
   }
 }

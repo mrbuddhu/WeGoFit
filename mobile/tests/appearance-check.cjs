@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let code=fs.readFileSync('src/utils/theme.js','utf8').replace(/export /g,'');
+const api=vm.runInNewContext(code+';({getTheme,resolveThemeColor})');
+const light={bg:'#FFF9F5',card:'#FFFFFF',cardLight:'#FFF0E8',text:'#29272B',textSub:'#777278',border:'#EDE7E3',accentText:'#A83208',successText:'#256B28',amber:'#855400',red:'#B42318'};
+const l=api.getTheme(false,light),d=api.getTheme(true,light);
+assert.equal(l.bg,light.bg);assert.equal(l.text,light.text);assert.equal(light.card,'#FFFFFF');console.log('PASS light palette remains unchanged and input tokens are not mutated');
+assert.notEqual(d.bg,l.bg);assert.notEqual(d.text,l.text);assert.equal(d.navBg,d.card);assert.equal(d.input,d.cardLight);console.log('PASS dark surfaces, navigation and input tokens agree');
+const lum=c=>{const v=c.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];};const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+for(const surface of [d.bg,d.card,d.cardLight]) for(const text of [d.text,d.textSub,d.accentText])assert.ok(contrast(surface,text)>=4.5,`${text}/${surface}`);console.log('PASS dark primary, secondary and accent text meet 4.5:1 contrast on main surfaces');
+assert.equal(api.resolveThemeColor('#29272B',true,'onAccent'),'#29272B');assert.equal(api.resolveThemeColor('#29272B',true,'image'),'#29272B');assert.equal(api.resolveThemeColor('#FFFFFF',true,'color'),'#FFFFFF');console.log('PASS brand-image backgrounds and accent/white foregrounds remain intact');
+assert.equal(api.resolveThemeColor('rgba(255,249,245,0.92)',true,'backgroundColor'),'rgba(8,13,23,0.92)');assert.equal(api.resolveThemeColor('#FFFFFF',true,'backgroundColor'),d.card);assert.equal(api.resolveThemeColor('#FFFFFF',false,'backgroundColor'),l.card);console.log('PASS modal/gradient surfaces adapt only in dark mode');
+console.log('5 appearance behavior checks passed; native screen appearance still requires compiled visual testing.');

@@ -54,6 +54,7 @@ function getFallbackReply(category, profile) {
 }
 
 async function getAICoachReply(userMessage, clientProfile) {
+  if (typeof userMessage !== "string" || !userMessage.trim()) return "Enter a message to continue.";
   const category = detectMessageCategory(userMessage);
   const systemPrompt = `You are TinaBarks' AI Assistant for WeGoFit, a premium East African fitness app. You are warm, encouraging, professional and knowledgeable about fitness and nutrition.
 
@@ -61,11 +62,15 @@ Client: ${clientProfile?.name || "there"}, Goal: ${clientProfile?.goal || "impro
 
 CRITICAL RULE: Keep every response under 60 words maximum. Never write long paragraphs. Use short punchy sentences. Maximum 3-4 sentences per response. This is a mobile chat — be concise.
 RULES: Never start with a prefix like "TinaBarks' Assistant:" or "Assistant:" — reply directly. Reference East African foods/context where relevant. Use 1-2 emojis max. Never give medical advice. Always be positive. If about injury/pain → recommend seeing a doctor.`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    const accessToken = session?.access_token || SUPABASE_ANON_KEY;
+    if (!session?.access_token) return "Sign in to contact the AI coach.";
+    const accessToken = session.access_token;
     const res = await fetch(SUPABASE_URL + "/functions/v1/ai-coach", {
       method: "POST",
+      signal: controller.signal,
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${accessToken}`, "Apikey": SUPABASE_ANON_KEY },
       body: JSON.stringify({
         mode: "coach",
@@ -81,9 +86,12 @@ RULES: Never start with a prefix like "TinaBarks' Assistant:" or "Assistant:" �
     });
     if (!res.ok) throw new Error("API error");
     const data = await res.json();
-    return data.reply;
+    if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Invalid coach response");
+    return data.reply.trim();
   } catch (_e) {
-    return getFallbackReply(category, clientProfile);
+    return "The AI coach is unavailable right now. Please try again. Your message has not received an AI response.";
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -98,7 +106,7 @@ function generateWelcomeMessage(profile) {
     lose:     ["Log all 4 meals today", "Hit your 2L water goal", "Take a 20-minute walk", "Check your personalised meal plan"],
     gain:     ["Log your protein intake today", "Complete your first workout", "Hit your calorie target", "Check your meal plan for muscle gain"],
     maintain: ["Log today's meals", "Stay hydrated — 2L today", "Move for at least 30 minutes", "Check in on your progress"],
-    fitness:  ["Start with a 20-minute workout", "Log all your meals today", "Hit your water goal", "Explore the workout videos"],
+    fitness:  ["Start with a 20-minute workout", "Log all your meals today", "Hit your water goal", "Explore your training options"],
   })[goal] || ["Log today's meals", "Drink 2L of water", "Complete a workout", "Check your meal plan"];
   return { id: "welcome_" + Date.now(), sender: "coach", role: "coach", isWelcome: true,
     timestamp: new Date().toISOString(), ts: new Date().toISOString(),

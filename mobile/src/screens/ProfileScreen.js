@@ -1,15 +1,25 @@
+import appConfig from "../../app.json";
+import { useAppearance } from "../contexts/AppearanceContext";
+import { reminderManager } from "../services/reminders";
+import { parseSleepTime } from "../utils/sleep";
+import { isActivePaidSubscription } from "../utils/subscriptions";
+import { exportUserData, isExportableKey } from "../services/dataExport";
+import { ContactSupportScreen } from "./ContactSupportScreen";
+import { PrivacyPolicyScreen, TermsOfServiceScreen } from "./LegalScreens";
 import React, { useState, useContext, useEffect, useRef } from "react"
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Switch, Alert, Modal, Platform, Linking, Image, ActivityIndicator, StyleSheet, TouchableWithoutFeedback, KeyboardAvoidingView } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import S from "../lib/styles"
-import { ROSE, C, SH, LOGO_URI, isVIPAccount, COACH_CREDENTIALS, PLAN_PRICE, PLAN_PRICES, planMRR, formatPrice } from "../lib/constants"
+import { ROSE, C, SH, LOGO_URI, isVIPAccount, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
 import { Ctx, PaywallCtx, useTheme } from "../contexts/AppContext"
 import { AuthCtx } from "../contexts/AuthContext"
 import { pwStrengthFull, EyeBtn } from "./SignInScreen"
 import * as Notifications from "expo-notifications"
-import { calcTargets, calcBMI, getBMICategory, getReferenceRange, getCalorieRangeNote } from "../utils/calculations"
+import * as ImagePicker from "expo-image-picker"
+import * as FileSystem from "expo-file-system"
+import { todayKey, calcTargets, calcBMI, getBMICategory, getReferenceRange, getCalorieRangeNote } from "../utils/calculations"
 import { Card, PrimaryBtn, SecondaryBtn, Row, Spacer } from "../components/shared"
-import { BADGES, MILESTONE_LEVELS, ACHIEVEMENTS } from "../data/community"
+import { RARITY_CONFIG, BADGES, MILESTONE_LEVELS, ACHIEVEMENTS } from "../data/community"
 import { supabase } from "../lib/supabase"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 
@@ -18,6 +28,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 
 // Reusable settings row with iOS-style icon chip
 function SettingsRow({ iconBg, icon, label, value, onPress, last, hideChevron, valueStyle }) {
+  const appearance = useAppearance();
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -26,23 +37,23 @@ function SettingsRow({ iconBg, icon, label, value, onPress, last, hideChevron, v
         flexDirection: "row", alignItems: "center",
         minHeight: 56, paddingHorizontal: 16,
         borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-        borderBottomColor: "rgba(255,255,255,0.06)",
+        borderBottomColor: appearance.color("#EDE7E3","borderBottomColor"),
       }}
     >
       <View style={{
         width: 32, height: 32, borderRadius: 8,
-        backgroundColor: iconBg || "#1E2837",
+        backgroundColor: iconBg || appearance.color("#FFF0E8","backgroundColor"),
         alignItems: "center", justifyContent: "center",
         marginRight: 12,
       }}>
         <Text style={{ fontSize: 16 }}>{icon}</Text>
       </View>
-      <Text style={{ flex: 1, color: "#FFFFFF", fontSize: 15 }}>{label}</Text>
+      <Text style={{ flex: 1, color: appearance.color("#29272B","color"), fontSize: 15 }}>{label}</Text>
       {value !== undefined && (
-        <Text style={[{ color: "rgba(255,255,255,0.45)", fontSize: 14, marginRight: 6 }, valueStyle]}>{value}</Text>
+        <Text style={[{ color: appearance.color("#777278","color"), fontSize: 14, marginRight: 6 }, valueStyle]}>{value}</Text>
       )}
       {!hideChevron && onPress && (
-        <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 18, lineHeight: 22 }}>›</Text>
+        <Text style={{ color: appearance.color("#777278","color"), fontSize: 18, lineHeight: 22 }}>›</Text>
       )}
     </TouchableOpacity>
   );
@@ -50,13 +61,14 @@ function SettingsRow({ iconBg, icon, label, value, onPress, last, hideChevron, v
 
 // Section wrapper
 function SettingsSection({ title, children }) {
+  const appearance = useAppearance();
   return (
     <View style={{ marginHorizontal: 16, marginBottom: 20 }}>
-      <Text style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: "700",
+      <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, fontWeight: "700",
         letterSpacing: 1.2, textTransform: "uppercase",
         marginBottom: 8, marginLeft: 4 }}>{title}</Text>
-      <View style={{ backgroundColor: "#111827", borderRadius: 16, overflow: "hidden",
-        borderWidth: 0.5, borderColor: "rgba(255,255,255,0.06)" }}>
+      <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, overflow: "hidden",
+        borderWidth: 0.5, borderColor: appearance.color("#EDE7E3","borderColor") }}>
         {children}
       </View>
     </View>
@@ -65,23 +77,24 @@ function SettingsSection({ title, children }) {
 
 // Bottom sheet modal wrapper
 function Sheet({ visible, onClose, children }) {
+  const appearance = useAppearance();
   return (
     <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
+        <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.6)","backgroundColor"), justifyContent: "flex-end" }}>
           <TouchableWithoutFeedback>
             <KeyboardAvoidingView
               behavior={Platform.OS === "ios" ? "padding" : "height"}
               keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
             >
               <View style={{
-                backgroundColor: "#111827", borderTopLeftRadius: 24, borderTopRightRadius: 24,
+                backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 24, borderTopRightRadius: 24,
                 padding: 20, paddingBottom: 36, maxHeight: SH * 0.85,
-                borderTopWidth: 0.5, borderColor: "rgba(255,255,255,0.08)",
+                borderTopWidth: 0.5, borderColor: appearance.color("#EDE7E3","borderColor"),
               }}>
                 {/* Drag handle */}
                 <View style={{ width: 40, height: 4, borderRadius: 2,
-                  backgroundColor: "rgba(255,255,255,0.18)", alignSelf: "center", marginBottom: 20 }} />
+                  backgroundColor: appearance.color("#EDE7E3","backgroundColor"), alignSelf: "center", marginBottom: 20 }} />
                 {children}
               </View>
             </KeyboardAvoidingView>
@@ -94,9 +107,9 @@ function Sheet({ visible, onClose, children }) {
 
 // Achievement badge data
 const ACHIEVEMENTS_LOCAL = [
-  { id: "a1", icon: "🔥", name: "7-Day Warrior",   desc: "Log food 7 days in a row",                    color: "#FF6B35" },
-  { id: "a2", icon: "💧", name: "Hydration Hero",   desc: "Hit your 2.0L water goal 3 days running",     color: "#3B82F6" },
-  { id: "a3", icon: "🥗", name: "Clean Eater",      desc: "Log all 4 meals in a single day",             color: "#10B981" },
+  { id: "a1", icon: "🔥", name: "7-Day Warrior",   desc: "Log food 7 days in a row",                    color: "#A83208" },
+  { id: "a2", icon: "💧", name: "Hydration Hero",   desc: "Hit your 2.0L water goal 3 days running",     color: "#12666E" },
+  { id: "a3", icon: "🥗", name: "Clean Eater",      desc: "Log all 4 meals in a single day",             color: "#256B28" },
   { id: "a4", icon: "🏃", name: "First 5K",         desc: "Complete a 5km GPS-tracked run",              color: "#00FF87" },
   { id: "a5", icon: "👑", name: "WeGoFit Pro",      desc: "Upgrade to a WeGoFit Premium plan",           color: "#F59E0B" },
   { id: "a6", icon: "⚡", name: "Speed Demon",      desc: "Reach 15 km/h during a tracked workout",      color: "#FACC15" },
@@ -106,10 +119,11 @@ const ACHIEVEMENTS_LOCAL = [
   { id: "s2", icon: "😴", name: "Sleep Champion",   desc: "Get 8+ hours of sleep 5 nights in a row",     color: "#8B5CF6" },
   { id: "s3", icon: "💤", name: "Consistent",       desc: "Log your sleep 7 days straight",              color: "#06B6D4" },
   { id: "s4", icon: "🌟", name: "Well Rested",      desc: "Hit the 7h+ sleep goal 14 days in a row",     color: "#F59E0B" },
-  { id: "s5", icon: "🧘", name: "Recovery Pro",     desc: "Get 8h sleep the night before a workout",     color: "#10B981" },
+  { id: "s5", icon: "🧘", name: "Recovery Pro",     desc: "Get 8h sleep the night before a workout",     color: "#256B28" },
 ];
 
 function ClientChangePwModal({ visible, onClose }) {
+  const appearance = useAppearance();
   const { profile } = useContext(Ctx);
   const { session } = useContext(AuthCtx);
   const [curPw,    setCurPw]    = useState("");
@@ -129,13 +143,16 @@ function ClientChangePwModal({ visible, onClose }) {
   function reset() { setCurPw(""); setNewPw(""); setConfPw(""); setError(""); setDone(false); }
 
   async function handleUpdate() {
+    if (busy) return;
     setError("");
     if (!curPw) { setError("Enter your current password."); return; }
-    if (!newPw || newPw.length < 6) { setError("New password must be at least 6 characters."); return; }
+    if (!newPw || newPw.length < 8) { setError("New password must be at least 8 characters."); return; }
     if (!match) { setError("New passwords do not match."); return; }
     setBusy(true);
     try {
-      const userEmail = profile?.email || session?.email || "";
+      const { data: currentAuth, error: currentAuthError } = await supabase.auth.getUser();
+      if (currentAuthError || !currentAuth?.user) throw new Error("Sign in again before changing your password.");
+      const userEmail = currentAuth.user.email || "";
       if (!userEmail) throw new Error("Could not verify account. Please try again.");
       const { error: signInErr } = await supabase.auth.signInWithPassword({
         email: userEmail,
@@ -162,33 +179,33 @@ function ClientChangePwModal({ visible, onClose }) {
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <TouchableWithoutFeedback onPress={() => { onClose(); reset(); }} accessible={false}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} />
+          <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.4)","backgroundColor") }} />
         </TouchableWithoutFeedback>
-        <View style={{ backgroundColor: "#111827", borderTopLeftRadius: 24, borderTopRightRadius: 24,
+        <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 24, borderTopRightRadius: 24,
           paddingHorizontal: 24, paddingBottom: Platform.OS === "ios" ? 44 : 36, paddingTop: 16, maxHeight: "92%" }}>
-          <View style={{ width: 40, height: 4, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 2,
+          <View style={{ width: 40, height: 4, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 2,
             alignSelf: "center", marginBottom: 20 }} />
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {done ? (
               <View style={{ alignItems: "center", paddingVertical: 32 }}>
                 <Text style={{ fontSize: 48 }}>🎉</Text>
-                <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "800", marginTop: 16 }}>Password Updated!</Text>
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, marginTop: 8, textAlign: "center" }}>Your new password is now active.</Text>
+                <Text style={{ color: appearance.color("#29272B","color"), fontSize: 20, fontWeight: "800", marginTop: 16 }}>Password Updated!</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, marginTop: 8, textAlign: "center" }}>Your new password is now active.</Text>
               </View>
             ) : (
               <>
-                <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "800", marginBottom: 20 }}>🔒 Change Password</Text>
+                <Text style={{ color: appearance.color("#29272B","color"), fontSize: 20, fontWeight: "800", marginBottom: 20 }}>🔒 Change Password</Text>
                 {error ? (
-                  <View style={{ backgroundColor: "#FEF2F2", borderRadius: 10, padding: 12, marginBottom: 14,
-                    borderWidth: 1, borderColor: "#FECACA" }}>
-                    <Text style={{ color: "#EF4444", fontSize: 13 }}>{error}</Text>
+                  <View style={{ backgroundColor: appearance.color("#FEF2F2","backgroundColor"), borderRadius: 10, padding: 12, marginBottom: 14,
+                    borderWidth: 1, borderColor: appearance.color("#FECACA","borderColor") }}>
+                    <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 13 }}>{error}</Text>
                   </View>
                 ) : null}
 
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: "600", marginBottom: 6 }}>Current Password</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600", marginBottom: 6 }}>Current Password</Text>
                 <View style={{ position: "relative", justifyContent: "center", marginBottom: 14 }}>
-                  <TextInput style={[S.input, { paddingRight: 50 }, focused === "cur" && S.inputFocused]}
-                    placeholder="Current password" placeholderTextColor="rgba(255,255,255,0.3)"
+                  <TextInput style={[appearance.styles.input, { paddingRight: 50 }, focused === "cur" && appearance.styles.inputFocused]}
+                    placeholder="Current password" placeholderTextColor={appearance.color("#777278","color")}
                     value={curPw} onChangeText={v => { setCurPw(v); setError(""); }}
                     secureTextEntry={!showCur} autoCapitalize="none" autoCorrect={false}
                     returnKeyType="next" onSubmitEditing={() => newPwRef.current?.focus()} blurOnSubmit={false}
@@ -196,10 +213,10 @@ function ClientChangePwModal({ visible, onClose }) {
                   <EyeBtn show={showCur} onToggle={() => setShowCur(v => !v)} />
                 </View>
 
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: "600", marginBottom: 6 }}>New Password</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600", marginBottom: 6 }}>New Password</Text>
                 <View style={{ position: "relative", justifyContent: "center", marginBottom: 8 }}>
-                  <TextInput ref={newPwRef} style={[S.input, { paddingRight: 50 }, focused === "new" && S.inputFocused]}
-                    placeholder="New password" placeholderTextColor="rgba(255,255,255,0.3)"
+                  <TextInput ref={newPwRef} style={[appearance.styles.input, { paddingRight: 50 }, focused === "new" && appearance.styles.inputFocused]}
+                    placeholder="New password" placeholderTextColor={appearance.color("#777278","color")}
                     value={newPw} onChangeText={setNewPw}
                     secureTextEntry={!showNew} autoCapitalize="none" autoCorrect={false}
                     returnKeyType="next" onSubmitEditing={() => confPwRef.current?.focus()} blurOnSubmit={false}
@@ -208,17 +225,17 @@ function ClientChangePwModal({ visible, onClose }) {
                 </View>
                 {newPw.length > 0 && (
                   <View style={{ marginBottom: 14 }}>
-                    <View style={{ height: 6, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 3, marginBottom: 4 }}>
+                    <View style={{ height: 6, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 3, marginBottom: 4 }}>
                       <View style={{ height: 6, borderRadius: 3, backgroundColor: str.color, width: `${str.pct * 100}%` }} />
                     </View>
                     <Text style={{ color: str.color, fontSize: 12, fontWeight: "600" }}>{str.level}</Text>
                   </View>
                 )}
 
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: "600", marginBottom: 6 }}>Confirm New Password</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600", marginBottom: 6 }}>Confirm New Password</Text>
                 <View style={{ position: "relative", justifyContent: "center", marginBottom: 8 }}>
-                  <TextInput ref={confPwRef} style={[S.input, { paddingRight: 50 }, focused === "conf" && S.inputFocused]}
-                    placeholder="Repeat new password" placeholderTextColor="rgba(255,255,255,0.3)"
+                  <TextInput ref={confPwRef} style={[appearance.styles.input, { paddingRight: 50 }, focused === "conf" && appearance.styles.inputFocused]}
+                    placeholder="Repeat new password" placeholderTextColor={appearance.color("#777278","color")}
                     value={confPw} onChangeText={setConfPw}
                     secureTextEntry={!showConf} autoCapitalize="none" autoCorrect={false}
                     returnKeyType="done" onSubmitEditing={handleUpdate}
@@ -226,7 +243,7 @@ function ClientChangePwModal({ visible, onClose }) {
                   <EyeBtn show={showConf} onToggle={() => setShowConf(v => !v)} />
                 </View>
                 {confPw.length > 0 && (
-                  <Text style={{ color: match ? "#22C55E" : "#EF4444", fontSize: 13, fontWeight: "600", marginBottom: 16 }}>
+                  <Text style={{ color: match ? appearance.color("#256B28","color") : appearance.color("#EF4444","color"), fontSize: 13, fontWeight: "600", marginBottom: 16 }}>
                     {match ? "✅ Passwords match" : "❌ Passwords don't match"}
                   </Text>
                 )}
@@ -235,10 +252,10 @@ function ClientChangePwModal({ visible, onClose }) {
                   style={{ backgroundColor: ROSE, borderRadius: 14, paddingVertical: 16, alignItems: "center",
                     opacity: busy || !match || !curPw ? 0.5 : 1,
                     shadowColor: ROSE, shadowRadius: 8, shadowOpacity: 0.25, shadowOffset: { width: 0, height: 3 } }}>
-                  {busy ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>Update Password</Text>}
+                  {busy ? <ActivityIndicator color={appearance.color("#29272B","color")} /> : <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>Update Password</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => { onClose(); reset(); }} style={{ alignItems: "center", marginTop: 16, padding: 8 }}>
-                  <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 14 }}>Cancel</Text>
+                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 14 }}>Cancel</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -249,8 +266,9 @@ function ClientChangePwModal({ visible, onClose }) {
   );
 }
 
-export function ProfileScreen({ navigation }) {
-  const { profile, saveProfile, weights, dayLog, sleepHistory, isOnline, isPremium, unlockedBadges, userPoints, mealPlan, deleteAccount } = useContext(Ctx);
+function ProfileScreen({ navigation }) {
+  const appearance = useAppearance();
+  const { profile, saveProfile, weights, dayLog, sleepHistory, isOnline, isPremium, unlockedBadges, userPoints, mealPlan, deleteAccount, syncNow, getSyncStatus, resolveSyncConflict } = useContext(Ctx);
   const { logout, session } = useContext(AuthCtx);
   const paywallCtx = useContext(PaywallCtx);
   const { theme } = useTheme();
@@ -271,81 +289,60 @@ export function ProfileScreen({ navigation }) {
   const [showTerms,    setShowTerms]    = useState(false);
 
   // Badge grid
-  const [badge,        setBadge]        = useState(null);
-  const [badgeCat,     setBadgeCat]     = useState("All");
 
   const [reminders,    setReminders]    = useState(false);
   const [units,        setUnits]        = useState("metric"); // "metric" | "imperial"
 
+  const reminderBusy = useRef(false);
   useEffect(() => {
-    AsyncStorage.getItem("remindersEnabled").then(val => {
-      setReminders(val === "true");
-    }).catch(() => {});
-  }, []);
+    let alive = true;
+    if (session?.userId) reminderManager.activate(session.userId)
+      .then(state => { if (alive) setReminders(state.enabled); })
+      .catch(() => { if (alive) setReminders(false); });
+    return () => { alive = false; };
+  }, [session?.userId]);
 
   async function handleRemindersToggle(value) {
+    if (reminderBusy.current) return;
+    reminderBusy.current = true;
     try {
-      setReminders(value);
-      if (value) {
-        const { status } = await Notifications.requestPermissionsAsync({
-          ios: {
-            allowAlert: true,
-            allowBadge: true,
-            allowSound: true,
-            allowAnnouncements: true,
-          },
-        });
-        console.log("Permission status:", status);
-        if (status !== "granted") {
-          Alert.alert(
-            "🔔 Enable Notifications",
-            "WeGoFit needs notification permission to send you daily reminders.\n\nPlease tap Allow when prompted.",
-            [{ text: "OK" }]
-          );
-          setReminders(false);
-          return;
-        }
-        await Notifications.cancelAllScheduledNotificationsAsync();
-        // Test notification fires in 5 seconds
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: "💪 WeGoFit Reminders Active!",
-            body: "Your daily reminders are now on. Coach TinaBarks has got you! 🔥",
-          },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, repeats: false },
-        });
-        // Daily reminders
-        await Notifications.scheduleNotificationAsync({
-          content: { title: "🌅 Good Morning!", body: "Start strong — log your breakfast!" },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 8, minute: 0 },
-        });
-        await Notifications.scheduleNotificationAsync({
-          content: { title: "🥗 Lunch Time!", body: "Log your lunch. Stay on track!" },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 12, minute: 30 },
-        });
-        await Notifications.scheduleNotificationAsync({
-          content: { title: "🏃 Workout Time!", body: "Coach TinaBarks is waiting. Let's go!" },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 18, minute: 0 },
-        });
-        await Notifications.scheduleNotificationAsync({
-          content: { title: "🌙 Evening Check-in", body: "Log dinner and review your day!" },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 21, minute: 0 },
-        });
-        await AsyncStorage.setItem("remindersEnabled", "true");
-        Alert.alert(
-          "✅ Reminders Set!",
-          "You will receive daily reminders:\n\n🌅 8:00 AM — Breakfast reminder\n🥗 12:30 PM — Lunch reminder\n🏃 6:00 PM — Workout reminder\n🌙 9:00 PM — Evening check-in\n\nA test notification will arrive in 5 seconds!",
-          [{ text: "Got it! 💪" }]
-        );
-      } else {
-        await Notifications.cancelAllScheduledNotificationsAsync();
-        await AsyncStorage.setItem("remindersEnabled", "false");
-        Alert.alert("Reminders Off", "Daily reminders have been cancelled.", [{ text: "OK" }]);
-      }
+      const state = await reminderManager.setEnabled(session?.userId, value);
+      setReminders(state.enabled);
+      Alert.alert(value ? "Reminders Set" : "Reminders Off", value
+        ? "Daily reminders are scheduled for 8:00 AM, 12:30 PM, 6:00 PM and 9:00 PM. Delivery depends on your device notification settings."
+        : "Your daily reminders have been cancelled.");
     } catch (error) {
-      Alert.alert("Reminder Error", error.message || JSON.stringify(error));
-      setReminders(false);
+      Alert.alert("Reminder Error", error.message || "Could not change reminder settings.");
+    } finally { reminderBusy.current = false; }
+  }
+
+  async function handleProfilePhoto() {
+    try {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Photos permission needed",
+        "Allow photo access in Android Settings to choose a profile picture."
+      );
+      return;
     }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    let uri = result.assets[0].uri;
+    if (Platform.OS !== "web") {
+      const folder = FileSystem.documentDirectory + "avatars/";
+      await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
+      const destination = folder + session.userId + "-" + Date.now() + ".jpg";
+      await FileSystem.copyAsync({ from: uri, to: destination });
+      uri = destination;
+    }
+    await saveProfile({ ...profile, avatarUri: uri });
+    } catch (error) { Alert.alert("Profile photo", error?.message || "Could not save your photo. Please try again."); }
   }
 
   const { completeOnboarding } = useContext(Ctx);
@@ -365,7 +362,7 @@ export function ProfileScreen({ navigation }) {
 
   // Unlocked achievements (simple heuristics)
   function isUnlocked(id) {
-    if (id === "a5") return isPremium;
+    if (id === "a5") return paywallCtx.subStatus === "active" && isActivePaidSubscription(subRecord);
     if (id === "a4") return (dayLog?.exercise || []).some(e => (e.distance_km || 0) >= 5);
     if (id === "s1") {
       // Wake before 6 AM 3 days
@@ -465,41 +462,67 @@ export function ProfileScreen({ navigation }) {
   const [lastSynced,     setLastSynced]     = useState(null);
   const [localEntries,   setLocalEntries]   = useState(0);
   const [syncing,        setSyncing]        = useState(false);
+  const syncBusy = useRef(false);
+  const exportBusy = useRef(false);
 
   useEffect(() => {
     (async () => {
       const keys = await AsyncStorage.getAllKeys();
-      setLocalEntries(keys.length);
-      const raw = await AsyncStorage.getItem("gofit_last_synced");
-      if (raw) setLastSynced(raw);
-    })();
-  }, []);
+      setLocalEntries(keys.filter(key => isExportableKey(key, session?.userId)).length);
+      const status = await getSyncStatus();
+      if (status.lastSynced) setLastSynced(status.lastSynced);
+    })().catch(() => {});
+  }, [session?.userId]);
 
   async function handleForceSync() {
     if (!isOnline) { Alert.alert("Offline", "Cannot sync while offline. Please connect to the internet."); return; }
-    setSyncing(true);
-    await new Promise(r => setTimeout(r, 1800));
-    const now = new Date().toISOString();
-    await AsyncStorage.setItem("gofit_last_synced", now);
-    setLastSynced(now);
-    setSyncing(false);
-    showToast("Data synced successfully!");
+    if (syncBusy.current) return;
+    syncBusy.current = true; setSyncing(true);
+    try {
+      const result = await syncNow(true);
+      if (result.status === "synced") {
+        setLastSynced(result.lastSynced);
+        Alert.alert("Sync complete", "Your personal profile, diary, measurements and meal plan are backed up.");
+      } else {
+        const state = await getSyncStatus();
+        const conflictKey = state.conflicts[0];
+        if (conflictKey) {
+          const resolve = async choice => {
+            try {
+              await resolveSyncConflict(conflictKey, choice);
+              const next = await syncNow(true);
+              if (next.status === "synced") setLastSynced(next.lastSynced);
+              Alert.alert("Conflict reviewed", next.pending ? `${next.pending} changes remain pending. Tap Force Sync to review the next conflict.` : "Your personal data is synchronized.");
+            } catch (error) { Alert.alert("Conflict not resolved", error.message); }
+          };
+          Alert.alert("Sync conflict", `Another device changed ${conflictKey.startsWith("gf_log_") ? "this diary day" : "this personal record"}. Choose which version to use. Both versions are retained in the recovery journal.`, [
+            { text: "Review later", style: "cancel" },
+            { text: "Keep this device", onPress: () => resolve("local") },
+            { text: "Use cloud version", onPress: () => resolve("cloud") },
+          ]);
+        } else Alert.alert("Sync pending", `${result.pending} changes remain pending. Your local data is retained.`);
+      }
+    } catch (error) { Alert.alert("Sync not confirmed", error.message || "Cloud sync is unavailable. Your local changes remain queued."); }
+    finally { syncBusy.current = false; setSyncing(false); }
   }
 
   // Plan badge config
   const PLAN_BADGE = {
-    free:    { label: "FREE",       bg: "#F3F4F6",  text: "#888888" },
-    monthly: { label: "⚡ PREMIUM", bg: "#6366F1",  text: "#FFFFFF" },
-    annual:  { label: "👑 ANNUAL",  bg: "#B45309",  text: "#FDE68A" },
-    vip:     { label: "👑 VIP",     bg: "#B45309",  text: "#FDE68A" },
+    free:    { label: "FREE",       bg: appearance.color("#F3F4F6","backgroundColor"),  text: appearance.color("#888888","color") },
+    monthly: { label: "⚡ PREMIUM", bg: appearance.color("#6366F1","backgroundColor"),  text: appearance.color("#29272B","color") },
+    annual:  { label: "👑 ANNUAL",  bg: appearance.color("#B45309","backgroundColor"),  text: appearance.color("#FDE68A","color") },
+    vip:     { label: "👑 VIP",     bg: appearance.color("#B45309","backgroundColor"),  text: appearance.color("#FDE68A","color") },
   };
   const isVIP = isVIPAccount(session?.email || profile?.email);
-  const pb = isVIP ? PLAN_BADGE.vip : (PLAN_BADGE[plan] || PLAN_BADGE.free);
 
   // Full subscription record for active subscriber card
   const [subRecord,      setSubRecord]      = useState(null);
   const [subRecordLoaded, setSubRecordLoaded] = useState(false);
   const [showManageSub,  setShowManageSub]  = useState(false);
+  const pb = isVIP ? PLAN_BADGE.vip
+    : paywallCtx.subStatus === "trial" ? { ...PLAN_BADGE.free, label: "FREE TRIAL" }
+    : paywallCtx.subStatus === "active" && isActivePaidSubscription(subRecord)
+      ? PLAN_BADGE[subRecord.plan] : PLAN_BADGE.free;
 
   useEffect(() => {
     if (!session?.userId) return;
@@ -508,13 +531,15 @@ export function ProfileScreen({ navigation }) {
         .from("subscriptions")
         .select("*")
         .eq("user_id", session.userId)
+        .eq("status", "active")
+        .in("plan", ["monthly", "annual"])
         .order("created_at", { ascending: false })
-        .limit(4)
+        .limit(1)
         .maybeSingle();
       setSubRecord(data || null);
       setSubRecordLoaded(true);
     })();
-  }, [session?.userId]);
+  }, [session?.userId, paywallCtx.subStatus]);
 
   const PROFILE_FIELDS = [
     { key: "name",           icon: "🧑", label: "Full Name",      iconBg: "#DBEAFE", keyboard: "default" },
@@ -533,87 +558,98 @@ export function ProfileScreen({ navigation }) {
     if (field.key === "gender")         return v.charAt(0).toUpperCase() + v.slice(1);
     if (field.key === "activity_level") return ACT_LABELS[v] || v;
     if (field.key === "goal")           return { lose:"Lose Weight", gain:"Build Muscle", maintain:"Maintain", fitness:"Improve Fitness" }[v] || v;
-    if (["height_cm","weight_kg","goal_weight_kg"].includes(field.key)) return `${v} ${units === "metric" ? (field.key === "height_cm" ? "cm" : "kg") : (field.key === "height_cm" ? "ft" : "lbs")}`;
+    if (["height_cm","weight_kg","goal_weight_kg"].includes(field.key)) {
+      if (units === "metric") return `${v} ${field.key === "height_cm" ? "cm" : "kg"}`;
+      if (field.key === "height_cm") {
+        const inches = Math.round(Number(v) / 2.54);
+        return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+      }
+      return `${(Number(v) * 2.2046226218).toFixed(1)} lbs`;
+    }
     if (field.key === "age") return `${v} yrs`;
     return String(v);
   }
 
   return (
-    <SafeAreaView style={S.screen}>
+    <SafeAreaView style={appearance.styles.screen}>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
 
         {/* ── HEADER BANNER ── */}
         <View style={{
-          backgroundColor: "#111827",
-          paddingTop: 28, paddingBottom: 24,
+          backgroundColor: appearance.color("#FFFFFF","backgroundColor"),
+          paddingTop: 100, paddingBottom: 24,
           alignItems: "center",
-          borderBottomWidth: 0.5, borderBottomColor: "rgba(255,255,255,0.06)",
+          borderBottomWidth: 0.5, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor"),
         }}>
           {/* Logo top-left */}
           <View style={{ position: "absolute", top: 16, left: 16 }}>
-            <Image source={require("../../assets/Enhanced_Logo.PNG")} style={{ width: 160, height: 65, resizeMode: "contain" }} />
+            <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 160, height: 65, resizeMode: "contain" }} />
           </View>
 
           {/* Plan badge top-right */}
           <View style={{ position: "absolute", top: 16, right: 16,
-            backgroundColor: pb.bg === "#F3F4F6" ? "#1E2837" : pb.bg, borderRadius: 20,
+            backgroundColor: pb.bg === appearance.color("#F3F4F6","backgroundColor") ? appearance.color("#FFF0E8","backgroundColor") : pb.bg, borderRadius: 20,
             paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: pb.bg === "#F3F4F6" ? "rgba(255,255,255,0.55)" : pb.text, fontSize: 11, fontWeight: "800" }}>{pb.label}</Text>
+            <Text style={{ color: pb.bg === appearance.color("#F3F4F6","color") ? appearance.color("#777278","color") : pb.text, fontSize: 11, fontWeight: "800" }}>{pb.label}</Text>
           </View>
 
           {/* Avatar with glow ring */}
           <View style={{ marginBottom: 14 }}>
             <View style={{
               width: 84, height: 84, borderRadius: 42,
-              backgroundColor: "#1E2837",
+              backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
               borderWidth: 3, borderColor: ROSE,
               alignItems: "center", justifyContent: "center",
             }}>
-              <Text style={{ color: ROSE, fontSize: 32, fontWeight: "800" }}>{initial}</Text>
+              {profile?.avatarUri ? (
+                <Image source={{ uri: profile.avatarUri }} style={{ width: 78, height: 78, borderRadius: 39 }} />
+              ) : (
+                <Text style={{ color: appearance.colors.accentText, fontSize: 32, fontWeight: "800" }}>{initial}</Text>
+              )}
             </View>
             {/* Camera badge */}
             <TouchableOpacity
-              onPress={() => Alert.alert("Photo picker", "Image picker coming soon!")}
+              onPress={() => handleProfilePhoto().catch(() => Alert.alert("Photo picker", "Could not open your photos. Please try again."))}
               style={{
                 position: "absolute", bottom: 0, right: 0,
                 width: 26, height: 26, borderRadius: 13,
                 backgroundColor: ROSE, alignItems: "center", justifyContent: "center",
-                borderWidth: 2, borderColor: "#111827",
+                borderWidth: 2, borderColor: appearance.color("#FFFFFF","borderColor"),
               }}
             >
               <Text style={{ fontSize: 12 }}>📷</Text>
             </TouchableOpacity>
           </View>
 
-          <Text style={{ color: "#FFFFFF", fontSize: 24, fontWeight: "700", letterSpacing: -0.5 }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 24, fontWeight: "700", letterSpacing: -0.5 }}>
             {profile?.name || "Athlete"}
           </Text>
 
           {!!(profile?.email || session?.email) && (
-            <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginTop: 2, textAlign: "center" }}>
+            <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 2, textAlign: "center" }}>
               {profile?.email || session?.email}
             </Text>
           )}
 
           {/* Goal pill */}
-          <View style={{ backgroundColor: "rgba(255,107,53,0.12)", borderRadius: 20,
+          <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderRadius: 20,
             paddingHorizontal: 14, paddingVertical: 5, marginTop: 8,
-            borderWidth: 1, borderColor: "rgba(255,107,53,0.25)" }}>
-            <Text style={{ color: ROSE, fontSize: 13, fontWeight: "700" }}>
+            borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.25)","borderColor") }}>
+            <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "700" }}>
               {GOAL_LABELS[profile?.goal] || "🏃 Getting Fit"}
             </Text>
           </View>
 
-          <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, marginTop: 8 }}>
+          <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 8 }}>
             WeGoFit Member since {memberMonth}
           </Text>
         </View>
 
         {/* ── STATS ROW ── */}
         <View style={{ flexDirection: "row", marginHorizontal: 16, marginTop: 16, marginBottom: 4,
-          backgroundColor: "#111827", borderRadius: 16, overflow: "hidden",
-          borderWidth: 0.5, borderColor: "rgba(255,255,255,0.06)" }}>
+          backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, overflow: "hidden",
+          borderWidth: 0.5, borderColor: appearance.color("#EDE7E3","borderColor") }}>
           {[
             { v: targets.calories.toLocaleString(), l: "Cal/day" },
             { v: profile?.weight_kg ? `${profile.weight_kg}kg` : "—", l: "Current" },
@@ -621,20 +657,20 @@ export function ProfileScreen({ navigation }) {
           ].map((s, i) => (
             <View key={s.l} style={{ flex: 1, alignItems: "center", paddingVertical: 16,
               borderRightWidth: i < 2 ? StyleSheet.hairlineWidth : 0,
-              borderRightColor: "rgba(255,255,255,0.06)" }}>
-              <Text style={{ color: ROSE, fontSize: 22, fontWeight: "800" }}>{s.v}</Text>
-              <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 2 }}>{s.l}</Text>
+              borderRightColor: appearance.color("#EDE7E3","borderRightColor") }}>
+              <Text style={{ color: appearance.colors.accentText, fontSize: 22, fontWeight: "800" }}>{s.v}</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>{s.l}</Text>
             </View>
           ))}
         </View>
 
         {/* ── HEALTH METRICS (BMI + Calorie Target) ── */}
         {profile?.weight_kg && profile?.height_cm && (
-          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: "#111827",
-            borderRadius: 16, padding: 16, borderWidth: 0.5, borderColor: "rgba(255,255,255,0.06)" }}>
+          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: appearance.color("#FFFFFF","backgroundColor"),
+            borderRadius: 16, padding: 16, borderWidth: 0.5, borderColor: appearance.color("#EDE7E3","borderColor") }}>
             <Row style={{ marginBottom: 14 }}>
               <Text style={{ fontSize: 18, marginRight: 8 }}>📊</Text>
-              <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Your Health Metrics</Text>
+              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15 }}>Your Health Metrics</Text>
             </Row>
 
             {/* BMI + Calorie Target tiles */}
@@ -653,22 +689,22 @@ export function ProfileScreen({ navigation }) {
                       <Text style={{ color: bmiInfo.color, fontSize: 12, fontWeight: "700", marginTop: 2 }}>
                         {bmiInfo.label}
                       </Text>
-                      <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, marginTop: 2 }}>BMI Score</Text>
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginTop: 2 }}>BMI Score</Text>
                     </View>
                     {/* Calorie target tile */}
-                    <View style={{ flex: 1, backgroundColor: "rgba(255,107,53,0.12)", borderRadius: 12,
-                      padding: 14, alignItems: "center", borderWidth: 1, borderColor: "rgba(255,107,53,0.25)" }}>
-                      <Text style={{ color: ROSE, fontSize: 26, fontWeight: "800" }}>
+                    <View style={{ flex: 1, backgroundColor: appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderRadius: 12,
+                      padding: 14, alignItems: "center", borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.25)","borderColor") }}>
+                      <Text style={{ color: appearance.colors.accentText, fontSize: 26, fontWeight: "800" }}>
                         {targets.calories.toLocaleString()}
                       </Text>
-                      <Text style={{ color: ROSE, fontSize: 12, fontWeight: "700", marginTop: 2 }}>kcal / day</Text>
-                      <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, marginTop: 2 }}>Calorie Target</Text>
+                      <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "700", marginTop: 2 }}>kcal / day</Text>
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginTop: 2 }}>Calorie Target</Text>
                     </View>
                   </Row>
 
                   {/* Reference range — grey info only, no warning */}
-                  <View style={{ backgroundColor: "#1E2837", borderRadius: 10, padding: 10, marginBottom: 14 }}>
-                    <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 11 }}>
+                  <View style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 10, padding: 10, marginBottom: 14 }}>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 11 }}>
                       Reference: {refRange}
                     </Text>
                     <Text style={{ color: rangeNote.color, fontSize: 12, fontWeight: "600", marginTop: 4 }}>
@@ -680,15 +716,15 @@ export function ProfileScreen({ navigation }) {
                   {(() => {
                     const MAX_BMI = 40;
                     const zones = [
-                      { start: 0,    end: 18.5,    color: "#3B82F6", label: "Under"   },
-                      { start: 18.5, end: 25,      color: "#10B981", label: "Healthy" },
-                      { start: 25,   end: 30,      color: "#F59E0B", label: "Over"    },
-                      { start: 30,   end: MAX_BMI, color: "#FB923C", label: "High"    },
+                      { start: 0,    end: 18.5,    color: appearance.color("#12666E","color"), label: "Under"   },
+                      { start: 18.5, end: 25,      color: appearance.color("#256B28","color"), label: "Healthy" },
+                      { start: 25,   end: 30,      color: appearance.color("#F59E0B","color"), label: "Over"    },
+                      { start: 30,   end: MAX_BMI, color: appearance.color("#FB923C","color"), label: "High"    },
                     ];
                     const dotPct = Math.min(bmi / MAX_BMI, 1);
                     return (
                       <View style={{ marginBottom: 12 }}>
-                        <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginBottom: 6 }}>BMI Scale</Text>
+                        <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginBottom: 6 }}>BMI Scale</Text>
                         <View style={{ height: 10, borderRadius: 5, flexDirection: "row", overflow: "hidden", marginBottom: 6 }}>
                           {zones.map(z => (
                             <View key={z.label}
@@ -699,13 +735,13 @@ export function ProfileScreen({ navigation }) {
                           <View style={{ position: "absolute", left: `${dotPct * 100}%`,
                             transform: [{ translateX: -6 }] }}>
                             <View style={{ width: 12, height: 12, borderRadius: 6,
-                              backgroundColor: bmiInfo.color, borderWidth: 2, borderColor: "#FFF",
+                              backgroundColor: bmiInfo.color, borderWidth: 2, borderColor: appearance.color("#FFF","borderColor"),
                               shadowColor: bmiInfo.color, shadowRadius: 3, shadowOpacity: 0.5 }} />
                           </View>
                         </View>
                         <Row style={{ justifyContent: "space-between", marginTop: 2 }}>
                           {["18.5", "25.0", "30.0", "35+"].map(l => (
-                            <Text key={l} style={{ color: "rgba(255,255,255,0.3)", fontSize: 9 }}>{l}</Text>
+                            <Text key={l} style={{ color: appearance.color("#777278","color"), fontSize: 9 }}>{l}</Text>
                           ))}
                         </Row>
                         <Row style={{ justifyContent: "space-between" }}>
@@ -726,7 +762,7 @@ export function ProfileScreen({ navigation }) {
                       {bmiInfo.emoji} {bmiInfo.advice}
                     </Text>
                   </View>
-                  <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 10, marginTop: 8, textAlign: "center" }}>
+                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginTop: 8, textAlign: "center" }}>
                     Calculated using Mifflin-St Jeor formula based on your profile
                   </Text>
                 </>
@@ -746,20 +782,20 @@ export function ProfileScreen({ navigation }) {
             { icon: "🔥", label: "Weekly Burn Goal",     value: `${targets.weeklyBurnTarget.toLocaleString()} kcal`, orange: true },
             { icon: "🏋️", label: "Recommended Sessions", value: `${targets.recommendedSessions}x per week · ~${targets.perSessionBurn.toLocaleString()} kcal each`, orange: true },
           ].map((row, i, arr) => (
-            <SettingsRow key={row.label} iconBg="#1E2837" icon={row.icon}
+            <SettingsRow key={row.label} iconBg={appearance.color("#FFF0E8","backgroundColor")} icon={row.icon}
               label={row.label} value={row.value}
-              valueStyle={row.orange ? { color: "#F97316" } : undefined}
+              valueStyle={row.orange ? { color: appearance.color("#F97316","color") } : undefined}
               last={i === arr.length - 1} hideChevron />
           ))}
           <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-            <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, marginTop: 4, marginBottom: 10 }}>
+            <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 4, marginBottom: 10 }}>
               Calculated using Mifflin-St Jeor formula
             </Text>
             <TouchableOpacity
               onPress={() => showToast("Targets recalculated! ✅")}
               style={{ borderWidth: 1, borderColor: ROSE, borderRadius: 10,
                 paddingVertical: 10, alignItems: "center" }}>
-              <Text style={{ color: ROSE, fontWeight: "700", fontSize: 14 }}>Recalculate Targets</Text>
+              <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 14 }}>Recalculate Targets</Text>
             </TouchableOpacity>
           </View>
         </SettingsSection>
@@ -768,19 +804,19 @@ export function ProfileScreen({ navigation }) {
         <SettingsSection title="My Meal Plan 🗓️">
           <TouchableOpacity onPress={() => navigation.navigate("MealPlan")} activeOpacity={0.75}
             style={{ height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#1E2837",
+            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
               alignItems: "center", justifyContent: "center", marginRight: 12 }}>
               <Text style={{ fontSize: 18 }}>🗓️</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>Weekly Meal Plan</Text>
-              <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, marginTop: 1 }}>
+              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 15, fontWeight: "700" }}>Weekly Meal Plan</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 1 }}>
                 {mealPlan?.weekStart
                   ? `Generated ${new Date(mealPlan.weekStart).toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" })}`
                   : "No plan yet — tap to create"}
               </Text>
             </View>
-            <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 20 }}>›</Text>
+            <Text style={{ color: appearance.color("#777278","color"), fontSize: 20 }}>›</Text>
           </TouchableOpacity>
         </SettingsSection>
 
@@ -806,22 +842,22 @@ export function ProfileScreen({ navigation }) {
 
             // Hero section with emotional copy + coach
             const HeroBlock = () => (
-              <View style={{ backgroundColor: "rgba(255,107,53,0.08)", borderRadius: 16,
+              <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.08)","backgroundColor"), borderRadius: 16,
                 borderLeftWidth: 4, borderLeftColor: ROSE, padding: 20, marginBottom: 20 }}>
-                <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "800", marginBottom: 8 }}>
+                <Text style={{ color: appearance.color("#29272B","color"), fontSize: 20, fontWeight: "800", marginBottom: 8 }}>
                   Become Your Strongest Self. 💪
                 </Text>
-                <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 14, lineHeight: 22, marginBottom: 16 }}>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, lineHeight: 22, marginBottom: 16 }}>
                   Transform your body. Build better habits.{"\n"}Feel unstoppable every single day.
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Image source={COACH_IMG}
                     style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: ROSE }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: "#FFFFFF", fontSize: 13, lineHeight: 18 }}>
+                    <Text style={{ color: appearance.color("#29272B","color"), fontSize: 13, lineHeight: 18 }}>
                       Coach TinaBarks personally supports YOUR transformation journey.
                     </Text>
-                    <Text style={{ color: ROSE, fontSize: 12, fontWeight: "600", marginTop: 2 }}>
+                    <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "600", marginTop: 2 }}>
                       Not an algorithm. A real human coach.
                     </Text>
                   </View>
@@ -835,17 +871,17 @@ export function ProfileScreen({ navigation }) {
                 {FEATURES.map((f, i) => (
                   <View key={i}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
-                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,107,53,0.15)",
+                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: appearance.color("rgba(255,107,53,0.15)","backgroundColor"),
                         justifyContent: "center", alignItems: "center" }}>
                         <Text style={{ fontSize: 18 }}>{f.emoji}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14, marginBottom: 3 }}>{f.title}</Text>
-                        <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 18 }}>{f.description}</Text>
+                        <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 14, marginBottom: 3 }}>{f.title}</Text>
+                        <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, lineHeight: 18 }}>{f.description}</Text>
                       </View>
                     </View>
                     {i < FEATURES.length - 1 && (
-                      <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.06)", marginBottom: 4 }} />
+                      <View style={{ height: 1, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), marginBottom: 4 }} />
                     )}
                   </View>
                 ))}
@@ -854,82 +890,75 @@ export function ProfileScreen({ navigation }) {
 
             // Social proof quote
             const SocialProof = () => (
-              <View style={{ backgroundColor: "#111827", borderRadius: 12, padding: 14, marginBottom: 16 }}>
-                <Text style={{ color: ROSE, fontSize: 16, marginBottom: 6 }}>⭐⭐⭐⭐⭐</Text>
-                <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, fontStyle: "italic", lineHeight: 20, marginBottom: 8 }}>
+              <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 12, padding: 14, marginBottom: 16 }}>
+                <Text style={{ color: appearance.colors.accentText, fontSize: 16, marginBottom: 6 }}>⭐⭐⭐⭐⭐</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontStyle: "italic", lineHeight: 20, marginBottom: 8 }}>
                   "WeGoFit changed how I see myself. Coach TinaBarks noticed when I skipped a day and sent me a message. I have never felt so supported."
                 </Text>
-                <Text style={{ color: ROSE, fontSize: 12, fontWeight: "600" }}>
+                <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "600" }}>
                   — Sarah K., lost 8kg in 3 months 🇺🇬
                 </Text>
               </View>
             );
 
             // Urgency + pricing
-            const PricingCards = ({ daysLeft }) => {
-              const annualTotalUSD = PLAN_PRICES.annual.USD;
-              const annualTotalUGX = PLAN_PRICES.annual.UGX;
-              const annualPerMoUSD = (annualTotalUSD / 12).toFixed(2);
-              const annualPerMoUGX = Math.round(annualTotalUGX / 12).toLocaleString();
-              const savePct = Math.round((1 - annualTotalUSD / (PLAN_PRICES.monthly.USD * 12)) * 100);
-              return (
+            const PricingCards = ({ daysLeft }) => (
               <>
                 {daysLeft != null && (
-                  <Text style={{ color: ROSE, fontSize: 13, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
+                  <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
                     🔥 Your free trial ends in {daysLeft} day{daysLeft !== 1 ? "s" : ""}
                   </Text>
                 )}
-                <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, textAlign: "center", marginBottom: 16 }}>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center", marginBottom: 16 }}>
                   Join 500+ members already transforming with Coach TinaBarks
                 </Text>
                 {/* Annual */}
                 <TouchableOpacity onPress={paywallCtx.openPaywall}
                   style={{ backgroundColor: ROSE, borderRadius: 14, padding: 16, marginBottom: 10,
                     flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <View>
-                    <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Annual Plan 🏆</Text>
-                    <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 12 }}>{`${formatPrice("annual", "USD")}/year · Save ${savePct}% · Best Value`}</Text>
+                  <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                    <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 15 }}>Annual Plan 🏆</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{`${formatPrice("annual", "USD")}/year · Best Value`}</Text>
                   </View>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 18 }}>{`$${annualPerMoUSD}/mo`}</Text>
-                    <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 10 }}>{`≈ UGX ${annualPerMoUGX}/mo`}</Text>
-                    <View style={{ backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 10,
+                  <View style={{ alignItems: "flex-end", maxWidth: "45%", flexShrink: 1 }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 18 }}>{`${formatPrice("annual", "USD")}/yr`}</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 10 }}>{`${formatPrice("annual", "UGX")}/yr`}</Text>
+                    <View style={{ backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 10,
                       paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "700" }}>MOST POPULAR</Text>
+                      <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 10, fontWeight: "700" }}>MOST POPULAR</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
                 {/* Monthly */}
                 <TouchableOpacity onPress={paywallCtx.openPaywall}
-                  style={{ backgroundColor: "#1E2837", borderColor: ROSE, borderWidth: 1,
+                  style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderColor: ROSE, borderWidth: 1,
                     borderRadius: 14, padding: 16, marginBottom: 16,
                     flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <View>
-                    <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Monthly Plan</Text>
-                    <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>Flexible · Cancel anytime</Text>
+                  <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                    <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15 }}>Monthly Plan</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>Flexible · Cancel anytime</Text>
                   </View>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: ROSE, fontWeight: "700", fontSize: 18 }}>{`${formatPrice("monthly", "USD")}/mo`}</Text>
-                    <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 10 }}>{`≈ ${formatPrice("monthly", "UGX")}/mo`}</Text>
+                  <View style={{ alignItems: "flex-end", maxWidth: "45%", flexShrink: 1 }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 18 }}>{`${formatPrice("monthly", "USD")}/mo`}</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 10 }}>{`${formatPrice("monthly", "UGX")}/mo`}</Text>
                   </View>
                 </TouchableOpacity>
                 {/* Trust footer */}
-                <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, fontWeight: "600", textAlign: "center" }}>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, fontWeight: "600", textAlign: "center" }}>
                   🔒 Secure Payment
                 </Text>
-                <Text style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, textAlign: "center", marginTop: 4 }}>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center", marginTop: 4 }}>
                   MTN Mobile Money · Airtel Money · Visa · Mastercard
                 </Text>
-                <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, textAlign: "center", marginTop: 6 }}>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, textAlign: "center", marginTop: 6 }}>
                   Cancel anytime · No hidden fees · Your data is always private.
                 </Text>
               </>
-              );
-            };
+            );
 
             // VIP or active paid subscriber
-            if (isVIP || isPremium || paywallCtx.subStatus === "active") {
-              const activePlan = subRecord?.plan || plan;
+            if (isVIP || (paywallCtx.subStatus === "active" && isActivePaidSubscription(subRecord))) {
+              const activePlan = subRecord?.plan;
               const isAnnual   = activePlan === "annual";
               const fmt = (iso) => iso
                 ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
@@ -945,35 +974,34 @@ export function ProfileScreen({ navigation }) {
               const lastPayment = fmt(subRecord?.paid_at);
               return (
                 <View style={{ padding: 16 }}>
-                  <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 20 }}>
+                  <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20 }}>
                     {/* Header */}
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
-                      <View style={{ backgroundColor: isVIP ? "rgba(253,230,138,0.15)" : "rgba(34,197,94,0.15)",
+                      <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
+                      <View style={{ backgroundColor: isVIP ? appearance.color("rgba(253,230,138,0.15)","backgroundColor") : appearance.color("rgba(34,197,94,0.15)","backgroundColor"),
                         borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-                        <Text style={{ color: isVIP ? "#FDE68A" : "#22C55E", fontSize: 12, fontWeight: "700" }}>
+                        <Text style={{ color: isVIP ? appearance.color("#FDE68A","color") : appearance.color("#256B28","color"), fontSize: 12, fontWeight: "700" }}>
                           {isVIP ? "VIP" : (isAnnual ? "ANNUAL" : "MONTHLY")}
                         </Text>
                       </View>
                     </View>
                     {/* Plan detail */}
-                    <View style={{ backgroundColor: "#1E2837", borderRadius: 12, padding: 14, marginBottom: 14 }}>
-                      <Text style={{ color: isVIP ? "#FDE68A" : ROSE, fontWeight: "800", fontSize: 15, marginBottom: 4 }}>
+                    <View style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 14, marginBottom: 14 }}>
+                      <Text style={{ color: isVIP ? appearance.color("#FDE68A","color") : ROSE, fontWeight: "800", fontSize: 15, marginBottom: 4 }}>
                         {isVIP ? "👑 VIP Access" : (isAnnual ? "👑 WeGoFit Annual" : "⚡ WeGoFit Monthly")}
                       </Text>
-                      <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13 }}>
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 13 }}>
                         {isVIP ? "Full premium access · Complimentary"
-                          : isAnnual
-                            ? `$${(PLAN_PRICES.annual.USD / 12).toFixed(2)}/month (${formatPrice("annual", "UGX")}/year) · Billed annually`
-                            : `${formatPrice("monthly", "USD")}/month (${formatPrice("monthly", "UGX")}) · Billed monthly`}
+                          : isAnnual ? `${formatPrice("annual", "USD")} (${formatPrice("annual", "UGX")}) · Billed yearly`
+                          : `${formatPrice("monthly", "USD")} (${formatPrice("monthly", "UGX")}) · Billed monthly`}
                       </Text>
                       {!isVIP && lastPayment && (
-                        <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, marginTop: 4 }}>
+                        <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 4 }}>
                           Last payment: {lastPayment}
                         </Text>
                       )}
                       {!isVIP && nextBilling && (
-                        <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, marginTop: 2 }}>
+                        <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 2 }}>
                           Next billing: {nextBilling}
                         </Text>
                       )}
@@ -981,10 +1009,10 @@ export function ProfileScreen({ navigation }) {
                     {/* Payment method */}
                     {!isVIP && subRecord?.currency && (
                       <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 14 }}>
-                        <View style={{ backgroundColor: "#1E2837", borderRadius: 8, paddingHorizontal: 10,
+                        <View style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 8, paddingHorizontal: 10,
                           paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
                           <Text style={{ fontSize: 16 }}>💳</Text>
-                          <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 13 }}>
+                          <Text style={{ color: appearance.color("#777278","color"), fontSize: 13 }}>
                             Paid via Pesapal · {subRecord.currency}
                           </Text>
                         </View>
@@ -993,9 +1021,9 @@ export function ProfileScreen({ navigation }) {
                     {/* Manage button */}
                     {!isVIP && (
                       <TouchableOpacity onPress={() => setShowManageSub(true)}
-                        style={{ borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
+                        style={{ borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
                           borderRadius: 12, padding: 12, alignItems: "center", marginBottom: 14 }}>
-                        <Text style={{ color: "rgba(255,255,255,0.7)", fontWeight: "600", fontSize: 14 }}>
+                        <Text style={{ color: appearance.color("#777278","color"), fontWeight: "600", fontSize: 14 }}>
                           Manage Subscription
                         </Text>
                       </TouchableOpacity>
@@ -1003,9 +1031,9 @@ export function ProfileScreen({ navigation }) {
                     {/* Manage modal */}
                     <Modal visible={showManageSub} transparent animationType="slide"
                       onRequestClose={() => setShowManageSub(false)}>
-                      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" }}>
-                        <View style={{ backgroundColor: "#111827", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 }}>
-                          <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginBottom: 20, textAlign: "center" }}>
+                      <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.7)","backgroundColor"), justifyContent: "flex-end" }}>
+                        <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 }}>
+                          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 18, fontWeight: "700", marginBottom: 20, textAlign: "center" }}>
                             Manage Subscription
                           </Text>
                           {!isAnnual && (
@@ -1013,10 +1041,10 @@ export function ProfileScreen({ navigation }) {
                               style={{ backgroundColor: ROSE, borderRadius: 14, padding: 16,
                                 flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                               <View>
-                                <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>Switch to Annual 🏆</Text>
-                                <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 12 }}>{`Save ${Math.round((1 - PLAN_PRICES.annual.USD / (PLAN_PRICES.monthly.USD * 12)) * 100)}% · $${(PLAN_PRICES.annual.USD / 12).toFixed(2)}/mo (${formatPrice("annual", "UGX")}/yr)`}</Text>
+                                <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 15 }}>Switch to Annual 🏆</Text>
+                                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{`${formatPrice("annual", "USD")} (${formatPrice("annual", "UGX")}) / year`}</Text>
                               </View>
-                              <Text style={{ color: "#FFFFFF", fontSize: 20 }}>›</Text>
+                              <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 20 }}>›</Text>
                             </TouchableOpacity>
                           )}
                           <TouchableOpacity onPress={() => {
@@ -1027,13 +1055,13 @@ export function ProfileScreen({ navigation }) {
                               [{ text: "OK" }]
                             );
                           }}
-                            style={{ backgroundColor: "#1E2837", borderRadius: 14, padding: 16,
+                            style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 16,
                               alignItems: "center", marginBottom: 12 }}>
-                            <Text style={{ color: "#EF4444", fontWeight: "600", fontSize: 15 }}>Cancel Subscription</Text>
+                            <Text style={{ color: appearance.color("#EF4444","color"), fontWeight: "600", fontSize: 15 }}>Cancel Subscription</Text>
                           </TouchableOpacity>
                           <TouchableOpacity onPress={() => setShowManageSub(false)}
                             style={{ padding: 12, alignItems: "center" }}>
-                            <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 14 }}>Close</Text>
+                            <Text style={{ color: appearance.color("#777278","color"), fontSize: 14 }}>Close</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1049,21 +1077,21 @@ export function ProfileScreen({ navigation }) {
               const progress = Math.min(1, (7 - dLeft) / 7);
               return (
                 <View style={{ padding: 16 }}>
-                  <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 20 }}>
+                  <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20 }}>
                     {/* Badge row */}
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
-                      <View style={{ backgroundColor: "rgba(255,107,53,0.2)", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-                        <Text style={{ color: ROSE, fontSize: 12, fontWeight: "700" }}>FREE TRIAL</Text>
+                      <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
+                      <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.2)","backgroundColor"), borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+                        <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "700" }}>FREE TRIAL</Text>
                       </View>
                     </View>
                     {/* Trial progress bar */}
-                    <View style={{ backgroundColor: "#1E2837", borderRadius: 12, padding: 14, marginBottom: 20 }}>
-                      <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, marginBottom: 8 }}>Trial Progress</Text>
-                      <View style={{ height: 6, backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 3, marginBottom: 6 }}>
+                    <View style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 14, marginBottom: 20 }}>
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginBottom: 8 }}>Trial Progress</Text>
+                      <View style={{ height: 6, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 3, marginBottom: 6 }}>
                         <View style={{ height: 6, backgroundColor: ROSE, borderRadius: 3, width: `${progress * 100}%` }} />
                       </View>
-                      <Text style={{ color: ROSE, fontSize: 13, fontWeight: "600" }}>
+                      <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "600" }}>
                         {dLeft} day{dLeft !== 1 ? "s" : ""} remaining of your 7-day free trial
                       </Text>
                     </View>
@@ -1080,17 +1108,17 @@ export function ProfileScreen({ navigation }) {
             if (paywallCtx.subStatus === "expired_trial") {
               return (
                 <View style={{ padding: 16 }}>
-                  <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 20 }}>
+                  <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
-                      <View style={{ backgroundColor: "rgba(239,68,68,0.2)", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-                        <Text style={{ color: "#EF4444", fontSize: 12, fontWeight: "700" }}>EXPIRED</Text>
+                      <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
+                      <View style={{ backgroundColor: appearance.color("rgba(239,68,68,0.2)","backgroundColor"), borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+                        <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 12, fontWeight: "700" }}>EXPIRED</Text>
                       </View>
                     </View>
-                    <View style={{ backgroundColor: "rgba(239,68,68,0.1)", borderRadius: 12, padding: 14, marginBottom: 20,
-                      borderWidth: 1, borderColor: "rgba(239,68,68,0.2)" }}>
-                      <Text style={{ color: "#EF4444", fontWeight: "700", fontSize: 14, marginBottom: 4 }}>Your trial has ended</Text>
-                      <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, lineHeight: 19 }}>
+                    <View style={{ backgroundColor: appearance.color("rgba(239,68,68,0.1)","backgroundColor"), borderRadius: 12, padding: 14, marginBottom: 20,
+                      borderWidth: 1, borderColor: appearance.color("rgba(239,68,68,0.2)","borderColor") }}>
+                      <Text style={{ color: appearance.color("#EF4444","color"), fontWeight: "700", fontSize: 14, marginBottom: 4 }}>Your trial has ended</Text>
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, lineHeight: 19 }}>
                         Subscribe now to keep your progress and unlock all premium features.
                       </Text>
                     </View>
@@ -1106,11 +1134,11 @@ export function ProfileScreen({ navigation }) {
             // No trial yet
             return (
               <View style={{ padding: 16 }}>
-                <View style={{ backgroundColor: "#111827", borderRadius: 20, padding: 20 }}>
+                <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20 }}>
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                    <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
-                    <View style={{ backgroundColor: "rgba(255,107,53,0.2)", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-                      <Text style={{ color: ROSE, fontSize: 12, fontWeight: "700" }}>FREE TRIAL</Text>
+                    <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "700" }}>My Subscription</Text>
+                    <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.2)","backgroundColor"), borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+                      <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "700" }}>FREE TRIAL</Text>
                     </View>
                   </View>
                   <HeroBlock />
@@ -1123,241 +1151,10 @@ export function ProfileScreen({ navigation }) {
           })()}
         </SettingsSection>
 
-        {/* ── BADGE GRID ── */}
-        <View style={{ marginTop: 20, marginBottom: 4 }}>
-          {/* Milestone header */}
-          {(() => {
-            const pts = userPoints || 0;
-            const milestone = MILESTONE_LEVELS.slice().reverse().find(m => pts >= m.min) || MILESTONE_LEVELS[0];
-            const nextMilestone = MILESTONE_LEVELS.find(m => m.min > pts);
-            const progressPct = nextMilestone
-              ? Math.min(((pts - milestone.min) / (nextMilestone.min - milestone.min)) * 100, 100)
-              : 100;
-            return (
-              <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: "#111827",
-                borderRadius: 16, padding: 16, borderWidth: 0.5, borderColor: "rgba(255,255,255,0.06)" }}>
-
-                {/* Title row */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 17, fontWeight: "800", letterSpacing: 0.3 }}>Badges & Rewards 🏅</Text>
-                  <View style={{ backgroundColor: ROSE + "25", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: ROSE + "60" }}>
-                    <Text style={{ color: ROSE, fontSize: 12, fontWeight: "800" }}>
-                      {unlockedBadges.length}/{BADGES.length}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Current milestone pill */}
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12,
-                  backgroundColor: milestone.color + "18", borderRadius: 12, padding: 10,
-                  borderWidth: 1, borderColor: milestone.color + "40" }}>
-                  <Text style={{ fontSize: 26 }}>{milestone.emoji}</Text>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                      <Text style={{ color: milestone.color, fontSize: 14, fontWeight: "800" }}>{milestone.level}</Text>
-                      <Text style={{ color: "#666", fontSize: 11 }}>·</Text>
-                      <Text style={{ color: "#CCC", fontSize: 11 }}>{milestone.tagline}</Text>
-                    </View>
-                    <Text style={{ color: "#666", fontSize: 10 }} numberOfLines={1}>{milestone.perk}</Text>
-                  </View>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: milestone.color, fontSize: 20, fontWeight: "800" }}>{pts}</Text>
-                    <Text style={{ color: "#666", fontSize: 9 }}>pts</Text>
-                  </View>
-                </View>
-
-                {/* Progress toward next milestone */}
-                {nextMilestone ? (
-                  <>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
-                      <Text style={{ color: "#888", fontSize: 10 }}>
-                        {"Next: "}
-                        <Text style={{ color: nextMilestone.color, fontWeight: "700" }}>{nextMilestone.emoji} {nextMilestone.level}</Text>
-                      </Text>
-                      <Text style={{ color: "#888", fontSize: 10 }}>
-                        <Text style={{ color: "#CCC", fontWeight: "700" }}>{nextMilestone.min - pts}</Text>{" pts to go"}
-                      </Text>
-                    </View>
-                    <View style={{ height: 6, backgroundColor: "#2A2A3E", borderRadius: 3, overflow: "hidden" }}>
-                      <View style={{ height: "100%", width: `${progressPct}%`,
-                        backgroundColor: milestone.color, borderRadius: 3 }} />
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
-                      <Text style={{ color: "#FFD700", fontSize: 10, fontWeight: "700" }}>Max level reached! 🎉</Text>
-                      <Text style={{ color: "#888", fontSize: 10 }}>{pts}/1170 pts</Text>
-                    </View>
-                    <View style={{ height: 6, backgroundColor: "#2A2A3E", borderRadius: 3, overflow: "hidden" }}>
-                      <View style={{ height: "100%", width: "100%",
-                        backgroundColor: "#FFD700", borderRadius: 3 }} />
-                    </View>
-                  </>
-                )}
-              </View>
-            );
-          })()}
-
-          {/* Badge grouped display */}
-          {(() => {
-            const BADGE_GROUPS = [
-              { key: "starter",   label: "🚀 Getting Started" },
-              { key: "nutrition", label: "🥗 Nutrition"        },
-              { key: "hydration", label: "💧 Hydration"        },
-              { key: "fitness",   label: "🏃 Fitness"          },
-              { key: "streak",    label: "🔥 Consistency"      },
-              { key: "weight",    label: "⚖️ Weight Loss"      },
-              { key: "legend",    label: "👑 Elite"            },
-            ];
-            return (
-              <View style={{ marginHorizontal: 16, backgroundColor: "#111827", borderRadius: 20, padding: 16,
-                borderWidth: 0.5, borderColor: "rgba(255,255,255,0.06)" }}>
-                {BADGE_GROUPS.map((group, gi) => {
-                  const groupBadges = BADGES.filter(b => b.category === group.key);
-                  const rows = [];
-                  for (let i = 0; i < groupBadges.length; i += 3) rows.push(groupBadges.slice(i, i + 3));
-                  return (
-                    <View key={group.key} style={{ marginBottom: gi < BADGE_GROUPS.length - 1 ? 24 : 0 }}>
-                      {/* Category header */}
-                      <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", letterSpacing: 0.5,
-                        marginBottom: 10, paddingBottom: 8,
-                        borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}>
-                        {group.label}
-                      </Text>
-                      {rows.map((row, ri) => (
-                        <View key={ri} style={{ flexDirection: "row", gap: 10, marginBottom: ri < rows.length - 1 ? 10 : 0 }}>
-                          {row.map(b => {
-                            const unlocked = unlockedBadges.includes(b.id);
-                            const rarity = RARITY_CONFIG[b.rarity] || RARITY_CONFIG.common;
-                            return (
-                              <TouchableOpacity key={b.id} onPress={() => setBadge(b)}
-                                activeOpacity={0.85}
-                                style={{ flex: 1, alignItems: "center", minHeight: 140,
-                                  backgroundColor: unlocked ? rarity.cardBg : "#1A1A2E",
-                                  borderRadius: 16, padding: 12,
-                                  borderWidth: 1, borderColor: unlocked ? rarity.border : "#2A2A3E",
-                                  opacity: unlocked ? 1 : 0.6,
-                                  ...(unlocked ? {
-                                    shadowColor: rarity.color,
-                                    shadowRadius: rarity.glowRadius,
-                                    shadowOpacity: 0.4,
-                                    shadowOffset: { width: 0, height: 0 }
-                                  } : {}) }}>
-
-                                {/* Icon area */}
-                                <View style={{ width: 56, height: 56, borderRadius: 14,
-                                  backgroundColor: unlocked ? rarity.iconBg : "#222233",
-                                  alignItems: "center", justifyContent: "center",
-                                  marginBottom: 8,
-                                  borderWidth: unlocked ? 1 : 0,
-                                  borderColor: unlocked ? rarity.border : "transparent" }}>
-                                  {unlocked ? (
-                                    <Text style={{ fontSize: 28 }}>{b.icon}</Text>
-                                  ) : (
-                                    <>
-                                      <Text style={{ fontSize: 22, opacity: 0.15 }}>{b.icon}</Text>
-                                      <View style={{ position: "absolute" }}>
-                                        <Text style={{ fontSize: 22, color: "#444" }}>🔒</Text>
-                                      </View>
-                                    </>
-                                  )}
-                                </View>
-
-                                {!unlocked && (
-                                  <Text style={{ color: "#555", fontSize: 8, fontWeight: "800",
-                                    letterSpacing: 1.2, marginBottom: 4 }}>LOCKED</Text>
-                                )}
-
-                                {/* Badge name */}
-                                <Text style={{ color: unlocked ? "#FFFFFF" : "#666", fontSize: 10, fontWeight: "700",
-                                  textAlign: "center", lineHeight: 13, marginBottom: 4 }}
-                                  numberOfLines={2}>
-                                  {b.name}
-                                </Text>
-
-                                {/* Rarity label */}
-                                <Text style={{ color: unlocked ? rarity.rarityColor : "#444", fontSize: 8, fontWeight: "800",
-                                  letterSpacing: 0.8 }}>
-                                  {rarity.label}
-                                </Text>
-
-                                {/* Unlocked dot indicator */}
-                                {unlocked && (
-                                  <View style={{ position: "absolute", top: 8, right: 8,
-                                    width: 8, height: 8, borderRadius: 4,
-                                    backgroundColor: rarity.color,
-                                    shadowColor: rarity.color, shadowRadius: 4, shadowOpacity: 0.8 }} />
-                                )}
-                              </TouchableOpacity>
-                            );
-                          })}
-                          {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
-                            <View key={i} style={{ flex: 1 }} />
-                          ))}
-                        </View>
-                      ))}
-                    </View>
-                  );
-                })}
-              </View>
-            );
-          })()}
-        </View>
-
-        {/* Badge detail modal */}
-        {badge && (
-          <Modal visible={!!badge} transparent animationType="fade">
-            <TouchableWithoutFeedback onPress={() => setBadge(null)}>
-              <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.85)", alignItems: "center", justifyContent: "center", padding: 32 }}>
-                <TouchableWithoutFeedback>
-                  {(() => {
-                    const unlocked = unlockedBadges.includes(badge.id);
-                    const rarity = RARITY_CONFIG[badge.rarity] || RARITY_CONFIG.common;
-                    return (
-                      <View style={{ backgroundColor: rarity.cardBg, borderRadius: 24, padding: 28,
-                        alignItems: "center", width: "100%",
-                        borderWidth: 1.5, borderColor: rarity.border,
-                        shadowColor: rarity.color, shadowRadius: 24, shadowOpacity: 0.5, shadowOffset: { width: 0, height: 0 } }}>
-                        <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: rarity.iconBg,
-                          alignItems: "center", justifyContent: "center", marginBottom: 16,
-                          borderWidth: 2, borderColor: rarity.border }}>
-                          <Text style={{ fontSize: 48, opacity: unlocked ? 1 : 0.3 }}>{badge.icon}</Text>
-                        </View>
-                        <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "800", textAlign: "center", marginBottom: 8 }}>{badge.name}</Text>
-                        <View style={{ backgroundColor: rarity.color + "30", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5, marginBottom: 14,
-                          borderWidth: 1, borderColor: rarity.color + "60" }}>
-                          <Text style={{ color: rarity.rarityColor, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>{rarity.label} · {badge.points} pts</Text>
-                        </View>
-                        <Text style={{ color: "#AAA", fontSize: 13, textAlign: "center", lineHeight: 20, marginBottom: 10 }}>{badge.desc}</Text>
-                        {!unlocked && (
-                          <View style={{ backgroundColor: "#1A1A1A", borderRadius: 10, padding: 10, marginBottom: 8, width: "100%" }}>
-                            <Text style={{ color: "#666", fontSize: 11, textAlign: "center" }}>How to earn: {badge.how}</Text>
-                          </View>
-                        )}
-                        {unlocked && (
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                            <Text style={{ color: "#10B981", fontSize: 14, fontWeight: "800" }}>✓ Earned!</Text>
-                          </View>
-                        )}
-                        <TouchableOpacity onPress={() => setBadge(null)}
-                          style={{ marginTop: 16, backgroundColor: ROSE, borderRadius: 14,
-                            paddingHorizontal: 36, paddingVertical: 12 }}>
-                          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 14 }}>Close</Text>
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })()}
-                </TouchableWithoutFeedback>
-              </View>
-            </TouchableWithoutFeedback>
-          </Modal>
-        )}
-
         {/* ── SECTION 2: MY PROFILE ── */}
         <SettingsSection title="My Profile 👤">
           <SettingsRow
-            iconBg="#1E2837"
+            iconBg={appearance.color("#FFF0E8","backgroundColor")}
             icon="📧"
             label="Login Email"
             value={profile?.email || session?.email || "No email found"}
@@ -1366,7 +1163,7 @@ export function ProfileScreen({ navigation }) {
           {PROFILE_FIELDS.map((field, i) => (
             <SettingsRow
               key={field.key}
-              iconBg="#1E2837"
+              iconBg={appearance.color("#FFF0E8","backgroundColor")}
               icon={field.icon}
               label={field.label}
               value={fieldDisplayValue(field)}
@@ -1390,42 +1187,45 @@ export function ProfileScreen({ navigation }) {
             { icon: "📋", label: "Terms of Service",
               onPress: () => setShowTerms(true), last: true },
           ].map((row, i, arr) => (
-            <SettingsRow key={row.label} iconBg="#1E2837" icon={row.icon}
+            <SettingsRow key={row.label} iconBg={appearance.color("#FFF0E8","backgroundColor")} icon={row.icon}
               label={row.label} onPress={row.onPress} last={row.last} />
           ))}
         </SettingsSection>
 
         {/* ── SECTION 4: PREFERENCES ── */}
         <SettingsSection title="App Preferences ⚙️">
+          <SettingsRow iconBg={appearance.colors.cardLight} icon="◐" label="Appearance"
+            value={appearance.isDark ? "Dark" : "Light"}
+            onPress={() => appearance.toggleDarkMode().catch(error => Alert.alert("Appearance not saved", error.message))} />
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56,
-            paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.06)" }}>
-            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#1E2837",
+            paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
+            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
               alignItems: "center", justifyContent: "center", marginRight: 12 }}>
               <Text style={{ fontSize: 16 }}>🔔</Text>
             </View>
-            <Text style={{ flex: 1, color: "#FFFFFF", fontSize: 15 }}>Reminders</Text>
+            <Text style={{ flex: 1, color: appearance.color("#29272B","color"), fontSize: 15 }}>Reminders</Text>
             <Switch
               value={reminders}
               onValueChange={handleRemindersToggle}
-              trackColor={{ false: "rgba(255,255,255,0.1)", true: ROSE }}
+              trackColor={{ false: "#EDE7E3", true: ROSE }}
               thumbColor={reminders ? "#ffffff" : "#f4f3f4"}
-              ios_backgroundColor="rgba(255,255,255,0.1)"
+              ios_backgroundColor="#EDE7E3"
             />
           </View>
 
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56, paddingHorizontal: 16,
-            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.06)" }}>
-            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#1E2837",
+            borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
+            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: appearance.color("#FFF0E8","backgroundColor"),
               alignItems: "center", justifyContent: "center", marginRight: 12 }}>
               <Text style={{ fontSize: 16 }}>📊</Text>
             </View>
-            <Text style={{ flex: 1, color: "#FFFFFF", fontSize: 15 }}>Units</Text>
+            <Text style={{ flex: 1, color: appearance.color("#29272B","color"), fontSize: 15 }}>Units</Text>
             <Row style={{ gap: 6 }}>
               {["metric","imperial"].map(u => (
                 <TouchableOpacity key={u} onPress={() => setUnits(u)}
                   style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
-                    backgroundColor: units === u ? ROSE : "#1E2837" }}>
-                  <Text style={{ color: units === u ? "#FFFFFF" : "rgba(255,255,255,0.45)", fontSize: 12, fontWeight: "700" }}>
+                    backgroundColor: units === u ? ROSE : appearance.color("#FFF0E8","backgroundColor") }}>
+                  <Text style={{ color: units === u ? appearance.color("#29272B","onAccent") : appearance.color("#777278","color"), fontSize: 12, fontWeight: "700" }}>
                     {u === "metric" ? "kg/cm" : "lbs/ft"}
                   </Text>
                 </TouchableOpacity>
@@ -1433,7 +1233,7 @@ export function ProfileScreen({ navigation }) {
             </Row>
           </View>
 
-          <SettingsRow iconBg="#1E2837" icon="🌍" label="Language" value="English" last hideChevron />
+          <SettingsRow iconBg={appearance.color("#FFF0E8","backgroundColor")} icon="🌍" label="Language" value="English" last hideChevron />
         </SettingsSection>
 
         {/* ── SECTION 6: DATA SYNC ── */}
@@ -1441,29 +1241,29 @@ export function ProfileScreen({ navigation }) {
           <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
             <Row style={{ marginBottom: 12 }}>
               <View style={{ width: 10, height: 10, borderRadius: 5,
-                backgroundColor: isOnline ? "#10B981" : "#F59E0B", marginRight: 8, marginTop: 2 }} />
-              <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "600" }}>
+                backgroundColor: isOnline ? appearance.color("#4CAF50","backgroundColor") : appearance.color("#F59E0B","backgroundColor"), marginRight: 8, marginTop: 2 }} />
+              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 14, fontWeight: "600" }}>
                 {isOnline ? "Connected" : "Offline"}
               </Text>
             </Row>
             <Row style={{ gap: 10, marginBottom: 14 }}>
-              <View style={{ flex: 1, backgroundColor: "#1E2837", borderRadius: 12, padding: 12 }}>
-                <Text style={{ color: ROSE, fontWeight: "800", fontSize: 18 }}>{localEntries}</Text>
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 2 }}>Local records</Text>
+              <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 12 }}>
+                <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 18 }}>{localEntries}</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>Local records</Text>
               </View>
-              <View style={{ flex: 1, backgroundColor: "#1E2837", borderRadius: 12, padding: 12 }}>
-                <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 12 }} numberOfLines={2}>
+              <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 12 }}>
+                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 12 }} numberOfLines={2}>
                   {lastSynced
                     ? new Date(lastSynced).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
                     : "Never synced"}
                 </Text>
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 2 }}>Last synced</Text>
+                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>Last synced</Text>
               </View>
             </Row>
             {!isOnline && (
-              <View style={{ backgroundColor: "rgba(245,158,11,0.12)", borderRadius: 10, padding: 10, marginBottom: 12,
-                borderWidth: 1, borderColor: "rgba(245,158,11,0.25)" }}>
-                <Text style={{ color: "#F59E0B", fontSize: 12 }}>
+              <View style={{ backgroundColor: appearance.color("rgba(245,158,11,0.12)","backgroundColor"), borderRadius: 10, padding: 10, marginBottom: 12,
+                borderWidth: 1, borderColor: appearance.color("rgba(245,158,11,0.25)","borderColor") }}>
+                <Text style={{ color: appearance.color("#F59E0B","color"), fontSize: 12 }}>
                   You are offline. Your data is saved locally and will sync when you reconnect.
                 </Text>
               </View>
@@ -1471,9 +1271,9 @@ export function ProfileScreen({ navigation }) {
             <TouchableOpacity
               onPress={handleForceSync}
               disabled={syncing || !isOnline}
-              style={{ borderWidth: 1, borderColor: isOnline ? ROSE : "rgba(255,255,255,0.2)", borderRadius: 10,
+              style={{ borderWidth: 1, borderColor: isOnline ? ROSE : appearance.color("#EDE7E3","borderColor"), borderRadius: 10,
                 paddingVertical: 10, alignItems: "center", opacity: (!isOnline || syncing) ? 0.5 : 1 }}>
-              <Text style={{ color: isOnline ? ROSE : "rgba(255,255,255,0.2)", fontWeight: "700", fontSize: 14 }}>
+              <Text style={{ color: isOnline ? ROSE : appearance.color("#777278","color"), fontWeight: "700", fontSize: 14 }}>
                 {syncing ? "Syncing..." : "Force Sync Now"}
               </Text>
             </TouchableOpacity>
@@ -1482,13 +1282,15 @@ export function ProfileScreen({ navigation }) {
 
         {/* ── SECTION 7: ACCOUNT ── */}
         <SettingsSection title="Account">
-          <SettingsRow iconBg="#1E2837" icon="🔐" label="Change Password"
+          <SettingsRow iconBg={appearance.color("#FFF0E8","backgroundColor")} icon="🔐" label="Change Password"
             onPress={() => setShowChangePw(true)} />
-          <SettingsRow iconBg="#1E2837" icon="📤" label="Export My Data"
+          <SettingsRow iconBg={appearance.color("#FFF0E8","backgroundColor")} icon="📤" label="Export My Data"
             onPress={async () => {
-              const keys = await AsyncStorage.getAllKeys();
-              const entries = await AsyncStorage.multiGet(keys);
-              Alert.alert("Data Export", `${keys.length} records ready for export.`);
+              if (exportBusy.current) return;
+              exportBusy.current = true;
+              try { await exportUserData(session?.userId); }
+              catch (error) { Alert.alert("Export failed", error.message); }
+              finally { exportBusy.current = false; }
             }} last />
         </SettingsSection>
 
@@ -1496,19 +1298,30 @@ export function ProfileScreen({ navigation }) {
         <View style={{ alignItems: "center", marginBottom: 28 }}>
           <TouchableOpacity onPress={() => setShowLogout(true)}
             style={{ paddingVertical: 12, paddingHorizontal: 48, borderRadius: 14,
-              backgroundColor: "#1E2837", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
-            <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "600" }}>Log Out</Text>
+              backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
+            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 15, fontWeight: "600" }}>Log Out</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleDelete}
             style={{ paddingVertical: 10, paddingHorizontal: 32, marginTop: 12 }}>
-            <Text style={{ color: "#EF4444", fontSize: 13, fontWeight: "500" }}>Delete Account</Text>
+            <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 13, fontWeight: "500" }}>Delete Account</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityLabel="Crafted with love at SanganakHQ. Open SanganakHQ website"
+            onPress={() => Linking.openURL("https://SanganakHQ.com").catch(() => {
+              Alert.alert("Could not open website", "Please open https://SanganakHQ.com in your browser.");
+            })}
+            style={{ paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 }}>
+            <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center", lineHeight: 18 }}>
+              Crafted with ❤️ @SanganakHQ
+            </Text>
           </TouchableOpacity>
         </View>
 
         {/* Version footer */}
         <View style={{ alignItems: "center", marginBottom: 24 }}>
-          <Text style={{ color: "rgba(255,255,255,0.2)", fontSize: 12 }}>WeGoFit v1.0.0</Text>
-          <Text style={{ color: "rgba(255,255,255,0.15)", fontSize: 11, marginTop: 2 }}>© 2026 WeGoFit. All rights reserved.</Text>
+          <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>WeGoFit v{appConfig.expo.version}</Text>
+          <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>© 2026 WeGoFit. All rights reserved.</Text>
         </View>
 
       </ScrollView>
@@ -1516,9 +1329,9 @@ export function ProfileScreen({ navigation }) {
       {/* ── TOAST ── */}
       {toast && (
         <View style={{ position: "absolute", bottom: 80, alignSelf: "center",
-          backgroundColor: "#111827", borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10,
+          backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10,
           borderWidth: 1, borderColor: ROSE }}>
-          <Text style={{ color: ROSE, fontWeight: "700", fontSize: 14 }}>{toast}</Text>
+          <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 14 }}>{toast}</Text>
         </View>
       )}
 
@@ -1526,7 +1339,7 @@ export function ProfileScreen({ navigation }) {
       <Sheet visible={!!editField} onClose={() => setEditField(null)}>
         {editField && (
           <View>
-            <Text style={[S.heading, { marginBottom: 16 }]}>Edit {editField.label}</Text>
+            <Text style={[appearance.styles.heading, { marginBottom: 16 }]}>Edit {editField.label}</Text>
             {editField.options ? (
               <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled">
@@ -1539,17 +1352,17 @@ export function ProfileScreen({ navigation }) {
                   return (
                     <TouchableOpacity key={opt} onPress={() => setEditValue(opt)} activeOpacity={0.7}
                       style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14,
-                        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.cardLight,
+                        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: appearance.colors.cardLight,
                         paddingHorizontal: 4 }}>
-                      <Text style={{ flex: 1, color: C.text, fontSize: 15 }}>{OPTION_LABELS[opt] || opt}</Text>
-                      {editValue === opt && <Text style={{ color: C.green, fontSize: 18 }}>✓</Text>}
+                      <Text style={{ flex: 1, color: appearance.colors.text, fontSize: 15 }}>{OPTION_LABELS[opt] || opt}</Text>
+                      {editValue === opt && <Text style={{ color: appearance.colors.green, fontSize: 18 }}>✓</Text>}
                     </TouchableOpacity>
                   );
                 })}
               </ScrollView>
             ) : (
               <TextInput
-                style={[S.input, { marginBottom: 4 }]}
+                style={[appearance.styles.input, { marginBottom: 4 }]}
                 value={editValue}
                 onChangeText={setEditValue}
                 keyboardType={editField.keyboard || "default"}
@@ -1558,48 +1371,27 @@ export function ProfileScreen({ navigation }) {
                 onSubmitEditing={saveEdit}
                 blurOnSubmit={true}
                 placeholder={`Enter ${editField.label.toLowerCase()}`}
-                placeholderTextColor={C.grey}
+                placeholderTextColor={appearance.colors.grey}
               />
             )}
             <Spacer h={16} />
             <PrimaryBtn label="Save" onPress={saveEdit} />
             <TouchableOpacity onPress={() => setEditField(null)} style={{ alignItems: "center", marginTop: 12 }}>
-              <Text style={{ color: C.grey, fontSize: 14 }}>Cancel</Text>
+              <Text style={{ color: appearance.colors.grey, fontSize: 14 }}>Cancel</Text>
             </TouchableOpacity>
-          </View>
-        )}
-      </Sheet>
-
-      {/* ── BADGE MODAL ── */}
-      <Sheet visible={!!badge} onClose={() => setBadge(null)}>
-        {badge && (
-          <View style={{ alignItems: "center", paddingVertical: 8 }}>
-            <Text style={{ fontSize: 56, marginBottom: 12 }}>{badge.icon}</Text>
-            <Text style={{ color: C.text, fontSize: 20, fontWeight: "800", marginBottom: 6 }}>{badge.name}</Text>
-            <Text style={{ color: C.grey, fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 16 }}>{badge.desc}</Text>
-            {isUnlocked(badge.id)
-              ? <View style={{ backgroundColor: "rgba(0,255,135,0.12)", borderRadius: 20,
-                  paddingHorizontal: 16, paddingVertical: 6, borderWidth: 1, borderColor: C.green }}>
-                  <Text style={{ color: C.green, fontWeight: "700" }}>Unlocked ✅</Text>
-                </View>
-              : <View style={{ backgroundColor: C.cardLight, borderRadius: 20,
-                  paddingHorizontal: 16, paddingVertical: 6 }}>
-                  <Text style={{ color: C.grey, fontWeight: "600" }}>🔒 Locked</Text>
-                </View>
-            }
           </View>
         )}
       </Sheet>
 
       {/* ── LOG OUT SHEET ── */}
       <Sheet visible={showLogout} onClose={() => setShowLogout(false)}>
-        <Text style={[S.heading, { textAlign: "center", marginBottom: 8 }]}>Log out of WeGoFit?</Text>
-        <Text style={{ color: C.grey, textAlign: "center", fontSize: 14, marginBottom: 24, lineHeight: 20 }}>
+        <Text style={[appearance.styles.heading, { textAlign: "center", marginBottom: 8 }]}>Log out of WeGoFit?</Text>
+        <Text style={{ color: appearance.colors.grey, textAlign: "center", fontSize: 14, marginBottom: 24, lineHeight: 20 }}>
           Your data will be saved and ready when you return.
         </Text>
-        <PrimaryBtn label="Log Out" onPress={handleLogout} style={{ backgroundColor: C.greyDim }} />
+        <PrimaryBtn label="Log Out" onPress={handleLogout} style={{ backgroundColor: appearance.colors.greyDim }} />
         <TouchableOpacity onPress={() => setShowLogout(false)} style={{ alignItems: "center", marginTop: 12 }}>
-          <Text style={{ color: C.grey, fontSize: 15 }}>Cancel</Text>
+          <Text style={{ color: appearance.colors.grey, fontSize: 15 }}>Cancel</Text>
         </TouchableOpacity>
       </Sheet>
 
@@ -1613,14 +1405,14 @@ export function ProfileScreen({ navigation }) {
 
       {/* ── PRIVACY POLICY MODAL ── */}
       <Modal visible={showPrivacy} animationType="slide" onRequestClose={() => setShowPrivacy(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#1A1A2E" }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: appearance.color("#FFFFFF","backgroundColor") }}>
           <PrivacyPolicyScreen onBack={() => setShowPrivacy(false)} theme={theme} />
         </SafeAreaView>
       </Modal>
 
       {/* ── TERMS OF SERVICE MODAL ── */}
       <Modal visible={showTerms} animationType="slide" onRequestClose={() => setShowTerms(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#1A1A2E" }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: appearance.color("#FFFFFF","backgroundColor") }}>
           <TermsOfServiceScreen onBack={() => setShowTerms(false)} theme={theme} />
         </SafeAreaView>
       </Modal>
@@ -1634,4 +1426,5 @@ export {
   SettingsSection,
   Sheet,
   ClientChangePwModal,
+  ProfileScreen,
 };

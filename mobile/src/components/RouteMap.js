@@ -1,13 +1,15 @@
+import { useAppearance } from "../contexts/AppearanceContext";
 import React from "react";
 import { View, Text } from "react-native";
 import Svg, { Circle, Rect, Polyline, Text as SvgText } from "react-native-svg";
 import { SW, C } from "../lib/constants";
 
 export function RouteMap({ positions, height = 200 }) {
+  const appearance = useAppearance();
   if (positions.length === 0) {
     return (
-      <View style={{ height, backgroundColor: C.cardLight, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ color: C.greyDim, fontSize: 13 }}>Waiting for GPS...</Text>
+      <View style={{ height, backgroundColor: appearance.colors.cardLight, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ color: appearance.colors.greyDim, fontSize: 13 }}>Waiting for GPS...</Text>
       </View>
     );
   }
@@ -32,19 +34,19 @@ export function RouteMap({ positions, height = 200 }) {
   const first = positions[0];
 
   return (
-    <View style={{ borderRadius: 12, overflow: "hidden", backgroundColor: C.cardLight }}>
+    <View style={{ borderRadius: 12, overflow: "hidden", backgroundColor: appearance.colors.cardLight }}>
       <Svg width={W} height={height}>
-        <Rect width={W} height={height} fill={C.cardLight} />
+        <Rect width={W} height={height} fill={appearance.colors.cardLight} />
         {positions.length >= 2 && (
-          <Polyline points={points} fill="none" stroke={C.green} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <Polyline points={points} fill="none" stroke={appearance.colors.green} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         )}
         {/* Start dot */}
-        <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={6} fill={C.white} />
-        <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill={C.bg} fontSize={7} fontWeight="bold">S</SvgText>
+        <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={6} fill={appearance.colors.white} />
+        <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill={appearance.colors.bg} fontSize={7} fontWeight="bold">S</SvgText>
         {/* Current dot */}
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={8} fill={C.green} opacity={0.25} />
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={5} fill={C.green} />
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={2} fill={C.white} />
+        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={8} fill={appearance.colors.green} opacity={0.25} />
+        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={5} fill={appearance.colors.green} />
+        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={2} fill={appearance.colors.white} />
       </Svg>
     </View>
   );

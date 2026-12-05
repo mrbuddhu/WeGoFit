@@ -3,29 +3,18 @@ import { Dimensions } from "react-native";
 const { width: SW, height: SH } = Dimensions.get("window");
 
 const C = {
-  bg:          "#070B14",
-  bgSecondary: "#111827",
-  card:        "#111827",
-  cardLight:   "#1E2837",
-  green:       "#FF6B35",
-  greenDim:    "#FF8C5A",
-  white:       "#FFFFFF",
-  grey:        "rgba(255,255,255,0.45)",
-  greyDim:     "rgba(255,255,255,0.3)",
-  red:         "#EF4444",
-  amber:       "#F59E0B",
-  blue:        "#60A5FA",
-  rose:        "#FF6B35",
-  navy:        "#070B14",
-  text:        "#FFFFFF",
-  textSub:     "rgba(255,255,255,0.55)",
-  border:      "rgba(255,255,255,0.06)",
-  primary:     "#FF6B35",
+  bg: "#FFF9F5", bgSecondary: "#FFFFFF", card: "#FFFFFF", cardLight: "#FFF0E8",
+  green: "#256B28", greenDim: "#4CAF50", white: "#FFFFFF",
+  grey: "#777278", greyDim: "#777278", red: "#B42318", amber: "#855400",
+  blue: "#12666E", rose: "#A83208", navy: "#29272B", text: "#29272B",
+  textSub: "#777278", border: "#EDE7E3", primary: "#FF5A1F",
+  accentText: "#A83208", success: "#4CAF50", successText: "#256B28",
+  teal: "#20A9B5", softGreen: "#EAF6EC", softTeal: "#E7F7F8",
 };
 
-const ROSE     = "#FF6B35";
-const ROSE_DIM = "#FF8C5A";
-const LOGO_URI = null;
+const ROSE     = "#FF5A1F";
+const ROSE_DIM = "#FF5A1F";
+const LOGO_URI = require("../../assets/Enhanced_Logo.png");
 
 const VIP_ACCOUNTS = [];
 
@@ -42,12 +31,12 @@ const COACH_CREDENTIALS = {
   role:     "admin",
 };
 
-const PLAN_PRICE = { monthly: 20, annual: 16, free: 0 };
+const PLAN_PRICE = { monthly: 9.99, annual: 79.99 / 12, free: 0 };
 
 function planMRR(clients) {
   return clients.reduce((sum, c) => {
-    if (c.subscription === "annual")  return sum + PLAN_PRICE.annual;
-    if (c.subscription === "monthly") return sum + PLAN_PRICE.monthly;
+    if ((c.subscription || c.plan) === "annual")  return sum + PLAN_PRICE.annual;
+    if ((c.subscription || c.plan) === "monthly") return sum + PLAN_PRICE.monthly;
     return sum;
   }, 0);
 }
