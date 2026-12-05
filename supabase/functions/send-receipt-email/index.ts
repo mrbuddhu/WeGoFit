@@ -157,6 +157,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // Only other server functions may send receipts; the public anon key is refused.
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceKey || req.headers.get("Authorization") !== `Bearer ${serviceKey}`) {
+      return new Response(JSON.stringify({ error: "Not allowed" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
     const { email, plan, amount, currency, paid_at, next_billing_date, pesapal_tracking_id } = body;
 

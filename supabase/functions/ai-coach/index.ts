@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { requireUser } from "../_shared/http.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +31,21 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    // The public anon key passes the gateway, so require a real signed-in user.
+    if (!(await requireUser(req))) {
+      return new Response(JSON.stringify({ error: "Sign in to use AI features" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const body: RequestBody = await req.json();
+    // Bound what one request can cost.
+    if (JSON.stringify(body).length > 12000 || String(body.foodQuery ?? "").length > 200 || (body.messages?.length ?? 0) > 20) {
+      return new Response(JSON.stringify({ error: "Request too large" }), {
+        status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    // Clients may not supply their own system instructions to the coach.
+    if ((body.mode ?? "coach") === "coach") body.messages = body.messages?.filter((m) => m.role !== "system");
     const apiKey = Deno.env.get("OPENAI_API_KEY");
 
     if (!apiKey) {
