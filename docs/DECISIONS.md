@@ -64,4 +64,4 @@ None of these is implemented.
 - Coach notification toggles, "Change Email" and "Reset All Demo Data" are still placeholders.
 - Squad code refers to a comments table and a pinned-post column that the deployed database does not have.
 - Squad access rules in the live project were not reviewed or changed.
-- The in-app Terms and Privacy text was not edited (see open questions in `MANUAL_STEPS.md`).
+- The in-app Terms and Privacy text was corrected where it was factually wrong (prices, renewal, data storage, background location). It needs the client's approval.

@@ -287,10 +287,10 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
     NO_KEY: "The AI service is not configured. Please contact support or use the food lists.",
     INVALID_KEY: "Your AI session could not be authorized. Sign in again or contact support.",
     UNAUTHENTICATED: "Sign in again before using an AI estimate.",
-    QUOTA_EXCEEDED: "Daily AI limit reached. Try again tomorrow or use the African / Global food lists.",
+    QUOTA_EXCEEDED: "Daily AI limit reached. Try again tomorrow or use the Africa Quick Pick or Food Search.",
     TIMEOUT: "Request timed out. Check your internet connection and try again.",
     FOOD_NOT_FOUND: "Couldn't identify that food. Try being more specific e.g. '1 cup rice porridge with milk' or 'ugali 150g'",
-    API_ERROR: "AI service unavailable. Try again in a moment or use African / Global food lists.",
+    API_ERROR: "AI service unavailable. Try again in a moment or use Africa Quick Pick or Food Search.",
     PARSE_ERROR: "Something went wrong. Please try again.",
   };
 
@@ -330,7 +330,6 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
 
   const mealLabel = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snacks: "Snacks" }[meal] || meal;
   const AFRICAN_FOODS = FOODS.filter(f => f.region === "african");
-  const GLOBAL_FOODS  = FOODS.filter(f => f.region === "global");
   const COUNTRIES = ["All", "Uganda", "Kenya", "Tanzania", "Rwanda"];
   const filteredAfrican = AFRICAN_FOODS.filter(f => {
     const matchCountry = afCountry === "All" || f.country === afCountry;
@@ -352,7 +351,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
               </Row>
 
               <Row style={{ marginBottom: 12, backgroundColor: appearance.colors.cardLight, borderRadius: 10, padding: 3 }}>
-                {[["african","🌍 African"],["global","🌐 Global"],["ai","🔎 Food Search"]].map(([id, lbl]) => (
+                {[["african","🌍 Africa Quick Pick"],["ai","🔎 Food Search"]].map(([id, lbl]) => (
                   <TouchableOpacity key={id} onPress={() => setTab(id)} style={{
                     flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: "center",
                     backgroundColor: tab === id ? appearance.colors.card : "transparent",
@@ -387,28 +386,6 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "600", fontSize: 14 }}>{food.name}</Text>
                           <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{food.serving} · {food.cal} kcal</Text>
-                        </View>
-                        <Text style={{ color: appearance.colors.accentText, fontSize: 20 }}>+</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </>
-              )}
-
-              {tab === "global" && (
-                <>
-                  <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
-                    {GLOBAL_FOODS.map(food => (
-                      <TouchableOpacity key={food.id} onPress={() => handleAddGlobalFood(food)} style={{
-                        flexDirection: "row", alignItems: "center", padding: 12, marginBottom: 6,
-                        backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12,
-                      }}>
-                        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: appearance.color("rgba(255,107,53,0.1)","backgroundColor"), alignItems: "center", justifyContent: "center", marginRight: 12 }}>
-                          <Text style={{ fontSize: 18 }}>🍽️</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "600", fontSize: 14 }}>{food.name}</Text>
-                          <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{food.serving} · {food.cal} kcal · P{food.p} C{food.c} F{food.f}</Text>
                         </View>
                         <Text style={{ color: appearance.colors.accentText, fontSize: 20 }}>+</Text>
                       </TouchableOpacity>

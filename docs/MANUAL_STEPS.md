@@ -130,14 +130,14 @@ eas build --platform android --profile production   # AAB for Play
    Declare sharing with processors as the form requires: OpenAI (coach and food estimates), PesaPal (payment), Resend (email), Expo/Firebase (notifications). Food search text and coach messages sent to the AI leave your servers.
 4. **Background location declaration.** App content → Location permissions. Purpose: "Keeps recording distance, route and pace of an outdoor workout that the user started, while the screen is locked." Record a short video showing: choosing an outdoor workout, the in-app explanation screen, the permission prompt, starting, locking the screen, the ongoing notification, and unlocking to see the route continued. Upload it as unlisted and paste the link. Also complete the foreground service (location) declaration.
 5. **Account deletion URL.** Play needs a web page. `public/delete-account.html` was added; deploy the website and use `https://<your domain>/delete-account.html`. Confirm the support address on it is real.
-6. **Privacy policy URL.** Publish the policy on the website and enter its address. Update the text first (see below).
+6. **Privacy policy URL.** Publish the policy on the website and enter its address. Use the updated in-app text, once approved.
 7. **Closed test.** A new personal developer account must run a closed test with at least 12 testers opted in for 14 continuous days before applying for production access.
 8. Health apps declaration, content rating, and a test login for Google's reviewers (give it the `owner_test` role).
 
 ## Open questions for the client
 
-1. The in-app **Terms** still show US dollar prices ($20.00 a month, $192.00 a year), not UGX 38,000 / 300,000. Which is correct?
-2. The in-app **Privacy Policy** says most data stays on the device. Data now syncs to the server, and background location is used. It needs rewriting.
+1. The in-app **Terms** now show UGX 38,000 / 300,000 and US$9.99 / 79.99, and say plans do not renew automatically. Please approve the wording.
+2. The in-app **Privacy Policy** was updated for cloud sync, service providers and background location. Please have it reviewed, and publish the same text on the web.
 3. Which email addresses should be owner test accounts?
 4. Please send the light-mode logo and the revised cover photo.
 5. Is `support@wegofit.app` a monitored inbox?

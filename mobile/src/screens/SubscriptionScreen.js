@@ -282,7 +282,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <View style={{ flex: 1, flexShrink: 1, paddingRight: 8 }}>
               <Text style={{ fontWeight: "700", fontSize: 16, color: appearance.color("#29272B","color") }}>Monthly</Text>
-              <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 3, flexShrink: 1 }}>Cancel anytime · Start transforming today</Text>
+              <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 3, flexShrink: 1 }}>No automatic renewal · Start transforming today</Text>
             </View>
             <View style={{ alignItems: "flex-end", flexShrink: 1 }}>
               <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontWeight: "800", fontSize: 20, color: plan === "monthly" ? ROSE : appearance.color("#29272B","color") }}>
@@ -402,7 +402,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
         ) : null /* expired trial → hide completely */}
 
         <Text style={{ textAlign: "center", color: appearance.color("#777278","color"), fontSize: 12, marginTop: 8, marginBottom: 28, lineHeight: 18 }}>
-          Secure payment. Cancel anytime.
+          Secure payment. No automatic renewal.
         </Text>
 
         {/* Bottom links */}

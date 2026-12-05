@@ -1191,7 +1191,9 @@ function ProfileScreen({ navigation }) {
             { icon: "💬", label: "Message Coach TinaBarks",
               onPress: () => navigation?.navigate("Coach") },
             { icon: "⭐", label: "Rate WeGoFit",
-              onPress: () => Alert.alert("Rate Us", "Thank you! Rating opens App Store.") },
+              onPress: () => Linking.openURL("market://details?id=app.wegofit.mobile")
+                .catch(() => Linking.openURL("https://play.google.com/store/apps/details?id=app.wegofit.mobile"))
+                .catch(() => Alert.alert("Rate WeGoFit", "Search for WeGoFit in your app store.")) },
             { icon: "📧", label: "Contact Support",
               onPress: () => setShowSupport(true) },
             { icon: "📜", label: "Privacy Policy",
