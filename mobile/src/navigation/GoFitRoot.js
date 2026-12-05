@@ -99,7 +99,6 @@ const NAV_TABS = [
   { name: "Home",      icon: "home"      },
   { name: "Nutrition", icon: "nutrition" },
   { name: "Train",     icon: "train"     },
-  { name: "Squad",     icon: "squad"     },
   { name: "Coach",     icon: "coach"     },
   { name: "Profile",   icon: "profile"   },
 ];

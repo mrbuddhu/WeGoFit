@@ -8,5 +8,5 @@ assert.equal(routes.Squad,'Squad');console.log('PASS Squad shortcut opens Squad'
 assert.equal(routes.Videos,undefined);assert.ok(!source.includes('label: "Videos"'));console.log('PASS client-requested Videos shortcut removed');
 const nav=fs.readFileSync(path.join(__dirname,'../src/navigation/GoFitRoot.js'),'utf8');let tabs=[];
 traverse(parser.parse(nav,{sourceType:'module',plugins:['jsx']}),{VariableDeclarator(p){if(p.node.id.name==='NAV_TABS')tabs=p.node.init.elements.map(row=>row.properties.find(p=>p.key.name==='name')?.value.value);}});
-assert.ok(tabs.includes('Squad'));console.log('PASS Squad retained in visible bottom navigation');
+assert.ok(!tabs.includes('Squad'));console.log('PASS Squad lives under Train, not in the bottom bar');
 console.log('5 client route checks passed; visual/device interactions remain unverified.');
