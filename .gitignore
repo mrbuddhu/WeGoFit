@@ -43,6 +43,8 @@ dist-ssr
 mobile/.env
 supabase/.env
 supabase/.secrets.env
+.env*
+!.env.example
 .secrets.env
 *.secrets.env
 

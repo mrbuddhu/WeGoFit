@@ -193,7 +193,7 @@ Deno.serve(async (req: Request) => {
     const result = await res.json();
 
     if (!res.ok) {
-      console.error("Resend error:", result);
+      console.error("send-receipt-email: Resend rejected the message", res.status, result);
       return new Response(JSON.stringify({ error: result }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -203,6 +203,7 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
+    console.error("send-receipt-email failed:", (err as Error).message);
     return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

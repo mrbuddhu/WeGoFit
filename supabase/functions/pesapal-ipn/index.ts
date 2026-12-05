@@ -33,12 +33,17 @@ Deno.serve(async (req: Request) => {
     }
 
     if (decision.action === "activate") {
-      const receipt = await fetch(`${env("SUPABASE_URL")}/functions/v1/send-receipt-email`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}` },
-        body: JSON.stringify({ ...row, ...decision.update, pesapal_tracking_id: trackingId }),
-      });
-      if (!receipt.ok) console.error("receipt email failed:", receipt.status);
+      // The payment is already recorded; a mail problem must not fail the notification.
+      try {
+        const receipt = await fetch(`${env("SUPABASE_URL")}/functions/v1/send-receipt-email`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}` },
+          body: JSON.stringify({ ...row, ...decision.update, pesapal_tracking_id: trackingId }),
+        });
+        if (!receipt.ok) console.error("receipt email failed:", receipt.status);
+      } catch (mailError) {
+        console.error("receipt email failed:", (mailError as Error).message);
+      }
     }
 
     // Notifications want an acknowledgement; the browser redirect wants words.
