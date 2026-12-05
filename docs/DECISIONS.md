@@ -65,6 +65,12 @@ None of these is implemented.
 - Removing a post (member or coach) now deletes it and its comments.
 - The new access rules replace whatever rules the live Squad table has.
 
+## AI
+
+- Meal plan day totals are calculated from the meals, not taken from the AI. A day may differ from the member's calorie target by up to 10%.
+- If OpenAI refuses a request (no credit, bad key, outage), members see "unavailable". The reason is written to the function log.
+- There is no per-member daily limit on AI requests. Set a monthly budget in OpenAI.
+
 ## Look and assets
 
 - Dark mode is the default. A member who already chose light mode keeps it.

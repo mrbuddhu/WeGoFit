@@ -72,6 +72,17 @@ Deno.serve(async (req: Request) => {
   }
 });
 
+// No credit, a bad key or an outage: record why for the owner, tell members only
+// that the service is unavailable.
+async function aiUnavailable(res: Response): Promise<Response> {
+  const body = await res.json().catch(() => ({}));
+  console.error("OpenAI request failed:", res.status, body?.error?.code ?? "", body?.error?.message ?? "");
+  return new Response(
+    JSON.stringify({ error: "API_ERROR" }),
+    { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+}
+
 async function handleCoach(body: RequestBody, apiKey: string): Promise<Response> {
   const ctx = body.userContext ?? {};
   const systemPrompt = `You are TinaBarks' AI Assistant for WeGoFit, a premium East African fitness app. You are warm, encouraging, professional and knowledgeable about fitness and nutrition.
@@ -104,13 +115,7 @@ RULES: Never start with a prefix like "TinaBarks' Assistant:" or "Assistant:" â€
     }),
   });
 
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    return new Response(
-      JSON.stringify({ error: errBody?.error?.message ?? "OpenAI API error" }),
-      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
+  if (!res.ok) return await aiUnavailable(res);
 
   const data = await res.json();
   let reply: string = data.choices[0].message.content.trim();
@@ -167,31 +172,19 @@ Rules:
       model: "gpt-4o-mini",
       max_tokens: 200,
       temperature: 0,
+      response_format: { type: "json_object" },
       messages: [{ role: "user", content: prompt }],
     }),
   });
 
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    const code = errBody?.error?.code;
-    if (code === "insufficient_quota") {
-      return new Response(
-        JSON.stringify({ error: "QUOTA_EXCEEDED" }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-    return new Response(
-      JSON.stringify({ error: "API_ERROR" }),
-      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
+  if (!res.ok) return await aiUnavailable(res);
 
   const data = await res.json();
   const text: string = data.choices[0].message.content.trim();
 
   let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
   } catch {
     return new Response(
       JSON.stringify({ error: "PARSE_ERROR" }),
@@ -238,26 +231,14 @@ async function handleMealPlan(body: RequestBody, apiKey: string): Promise<Respon
     },
     body: JSON.stringify({
       model: "gpt-4o-mini",
-      max_tokens: 4000,
+      max_tokens: 10000,
       temperature: 0.7,
+      response_format: { type: "json_object" },
       messages: userMessages,
     }),
   });
 
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    const code = errBody?.error?.code;
-    if (code === "insufficient_quota") {
-      return new Response(
-        JSON.stringify({ error: "QUOTA_EXCEEDED" }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-    return new Response(
-      JSON.stringify({ error: "API_ERROR" }),
-      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
+  if (!res.ok) return await aiUnavailable(res);
 
   const data = await res.json();
   const text: string = data.choices[0].message.content.trim();

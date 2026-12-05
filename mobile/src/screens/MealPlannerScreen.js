@@ -6,7 +6,7 @@ import S from "../lib/styles";
 import { ROSE, ROSE_DIM, C, SH } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { calcTargets, todayKey } from "../utils/calculations";
-import { getMonday, isCurrentWeek, localDate, validateMealPlan } from "../utils/mealPlan";
+import { getMonday, isCurrentWeek, localDate, totalMealPlan, validateMealPlan } from "../utils/mealPlan";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../lib/supabase";
 import { MEAL_ICONS, MEAL_LABELS, DAYS_SHORT } from "../data/exercises";
@@ -67,7 +67,7 @@ Each day total must be within 50 calories of the client's daily calorie target.
 Include all 7 days: Monday through Sunday.`;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
+  const timeout = setTimeout(() => controller.abort(), 120000);
   try {
     const { data: { session } } = await supabase.auth.getSession();
     const accessToken = session?.access_token || SUPABASE_ANON_KEY;
@@ -85,7 +85,7 @@ Include all 7 days: Monday through Sunday.`;
     if (res.status === 429) throw new Error("QUOTA_EXCEEDED");
     if (!res.ok) throw new Error("API_ERROR");
     const parsed = await res.json();
-    validateMealPlan(parsed, targets.calories);
+    validateMealPlan(totalMealPlan(parsed), targets.calories);
     const monday = getMonday(new Date());
     return {
       generatedAt: new Date().toISOString(),
@@ -143,8 +143,8 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
   const PLAN_ERR_MSGS = {
     NO_KEY:         "The AI service is not configured. Please contact support or use the food lists.",
     INVALID_KEY:    "Your AI session could not be authorized. Sign in again or contact support.",
-    QUOTA_EXCEEDED: "Daily AI limit reached. Try again tomorrow.",
-    TIMEOUT:        "Request timed out — the plan can take up to 30s. Check your connection and try again.",
+    QUOTA_EXCEEDED: "The AI service is busy. Please try again later.",
+    TIMEOUT:        "Request timed out — the plan can take up to 2 minutes. Check your connection and try again.",
     API_ERROR:      "AI service unavailable. Please try again.",
     PARSE_ERROR:    "Coach TinaBarks is preparing your plan. Please tap try again in a moment. 🍽️",
   };
@@ -313,7 +313,7 @@ export function MealPlannerScreen({ navigation, nutritionSubBar }) {
               "East African foods included",
               "Matches your calorie target",
               "Practical & affordable meals",
-              "Ready in about 30 seconds",
+              "Ready in a minute or two",
             ].map(f => (
               <Row key={f} style={{ alignSelf: "flex-start", marginBottom: 8 }}>
                 <Text style={{ color: appearance.color("#256B28","color"), marginRight: 8 }}>✓</Text>
