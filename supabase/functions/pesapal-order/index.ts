@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { admin, corsHeaders, env, json, requireUser } from "../_shared/http.ts";
-import { pesapal, pesapalToken } from "../_shared/pesapal.ts";
+import { pesapal, pesapalIpnId, pesapalToken } from "../_shared/pesapal.ts";
 
 // The app chooses only the plan and currency. Price, owner and reference are
 // decided here, and only the server writes the subscription row.
@@ -38,14 +38,14 @@ Deno.serve(async (req: Request) => {
 
     const ipnUrl = `${env("SUPABASE_URL")}/functions/v1/pesapal-ipn`;
     const token = await pesapalToken();
-    const ipn = await pesapal("/api/URLSetup/RegisterIPN", { token, body: { url: ipnUrl, ipn_notification_type: "GET" } });
+    const ipnId = await pesapalIpnId(token, ipnUrl);
     const [first, ...rest] = String(user.user_metadata?.name ?? "WeGoFit User").split(" ");
     const order = await pesapal("/api/Transactions/SubmitOrderRequest", {
       token,
       body: {
         id: reference, currency, amount: Number(price.amount),
         description: `WeGoFit ${plan === "annual" ? "Annual" : "Monthly"} Plan`,
-        callback_url: ipnUrl, notification_id: ipn.ipn_id,
+        callback_url: ipnUrl, notification_id: ipnId,
         billing_address: { email_address: user.email, first_name: first, last_name: rest.join(" "), country_code: currency === "UGX" ? "UG" : "" },
       },
     });

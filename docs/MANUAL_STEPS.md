@@ -80,7 +80,9 @@ Without this the app works, but coach messages do not arrive as notifications.
 
 ## 5. PesaPal test plan
 
-Use sandbox keys and `PESAPAL_BASE_URL` first.
+Use sandbox keys and `PESAPAL_BASE_URL` first. PesaPal publishes demo sandbox keys at https://developer.pesapal.com/api3-demo-keys.txt (use the Ugandan merchant).
+
+Checked on 5 December 2026 from a developer machine, with the database simulated: starting all four plan and currency orders, and an unpaid notification leaving premium locked. Activation was checked with a simulated "Completed" answer. Still to do: everything below on the deployed project, with a real sandbox payment.
 
 | # | Do | Expect |
 |---|---|---|
