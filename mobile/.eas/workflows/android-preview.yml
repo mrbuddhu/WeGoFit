@@ -1,0 +1,16 @@
+name: Android preview APK
+
+# Builds the installable test APK when app code on the release branch changes.
+on:
+  push:
+    branches: ['fix/final-release']
+    paths: ['mobile/**']
+  workflow_dispatch: {}
+
+jobs:
+  android_preview:
+    name: Build Android preview APK
+    type: build
+    params:
+      platform: android
+      profile: preview
