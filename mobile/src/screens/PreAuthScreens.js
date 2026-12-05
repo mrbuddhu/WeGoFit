@@ -100,7 +100,7 @@ function ScrollWheel({ values, selectedIdx, onSelect, width = 80, onInteractionC
 // CoachWelcomeScreen → OnboardingScreen (goal) → BiggestChallengeScreen → TellUsAboutYouScreen → AuthScreen → SubscriptionScreen
 
 
-export function PreAuthCoachWelcomeScreen({ onNext }) {
+export function PreAuthCoachWelcomeScreen({ onNext, onBack }) {
   const appearance = useAppearance();
   const [imageLoaded, setImageLoaded] = useState(false);
   useEffect(() => {
@@ -131,6 +131,10 @@ export function PreAuthCoachWelcomeScreen({ onNext }) {
         locations={[0, 0.2, 0.45, 0.72, 1.0]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       />
+      <TouchableOpacity onPress={onBack} accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          style={{ position: "absolute", top: 44, left: 16, zIndex: 2, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}>
+          <Text style={{ color: appearance.colors.accentText, fontSize: 15, fontWeight: "700" }}>← Back</Text>
+        </TouchableOpacity>
       <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingBottom: 52 }}>
         <View style={{
           flexDirection: "row", alignItems: "center", marginBottom: 20,
@@ -501,7 +505,7 @@ export function AccountCreationScreen({ onNext, onBack, onLogin, pendingGoal, pe
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: appearance.color("#0A0A14","backgroundColor") }}>
+    <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -513,6 +517,11 @@ export function AccountCreationScreen({ onNext, onBack, onLogin, pendingGoal, pe
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <TouchableOpacity onPress={onBack} accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          style={{ alignSelf: "flex-start", marginBottom: 8 }}>
+          <Text style={{ color: appearance.colors.accentText, fontSize: 15, fontWeight: "700" }}>← Back</Text>
+        </TouchableOpacity>
+
             {/* Logo */}
             <View style={{ alignItems: "center", marginBottom: 28 }}>
               <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
@@ -649,8 +658,10 @@ export function AccountCreationScreen({ onNext, onBack, onLogin, pendingGoal, pe
               }
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={onBack} style={{ alignItems: "center", paddingVertical: 8 }}>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, fontWeight: "600" }}>‹ Back</Text>
+            <TouchableOpacity onPress={onLogin} style={{ alignItems: "center", paddingVertical: 10 }}>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, fontWeight: "600" }}>
+                Already have an account? <Text style={{ color: appearance.colors.accentText, fontWeight: "800" }}>Log in</Text>
+              </Text>
             </TouchableOpacity>
 
           </ScrollView>

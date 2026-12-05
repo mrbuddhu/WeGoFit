@@ -162,13 +162,10 @@ export function ForgotPasswordModal({ visible, onClose, onResetDone }) {
                 Check Your Email
               </Text>
               <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 8 }}>
-                If this address belongs to a WeGoFit account, a secure reset link will be sent to:
+                If an account exists for this email, we've sent a reset link. Check your Spam/Junk folder too.
               </Text>
-              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 15, fontWeight: "700", textAlign: "center", marginBottom: 20 }}>
+              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 15, fontWeight: "700", textAlign: "center", marginBottom: 32 }}>
                 {fpEmail}
-              </Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 32 }}>
-                The link may take a few minutes. Check Spam/Junk too. If it never arrives, the WeGoFit support team must enable the email service in Supabase.
               </Text>
               <TouchableOpacity onPress={() => { if (onResetDone) onResetDone(fpEmail); close(); }}
                 style={{ backgroundColor: ROSE, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 48,
