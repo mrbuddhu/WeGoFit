@@ -47,6 +47,11 @@ alter table public.subscriptions
   add column if not exists paid_at timestamptz,
   add column if not exists next_billing_date timestamptz;
 
+-- The live check does not allow 'failed', which the payment notification records.
+alter table public.subscriptions drop constraint if exists subscriptions_status_check;
+alter table public.subscriptions add constraint subscriptions_status_check
+  check (status in ('pending','active','expired','cancelled','failed'));
+
 -- Server-side trial, one per account.
 create table if not exists public.trials (
   user_id    uuid primary key references auth.users(id) on delete cascade,

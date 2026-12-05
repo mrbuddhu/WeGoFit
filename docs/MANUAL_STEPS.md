@@ -4,6 +4,23 @@ Everything here needs a person with dashboard or account access. Do the sections
 
 Supabase project: `yswkyjfsxsbmshliphet` (the one `mobile/eas.json` points to).
 
+## Status on 5 December 2026
+
+Done on the live project:
+
+- Database files `202612050001` to `...0009` applied.
+- All seven functions deployed; `pesapal-credentials` deleted.
+- Public `brand` bucket created with `logo.png`.
+- Tested with temporary accounts (then deleted): sign-up, trial, food search, logging, Squad, leaderboard, coach access, account deletion.
+
+Still to do (needs a project Owner or Administrator unless noted):
+
+- Add credit to the OpenAI account. AI coach and AI food estimates fail without it.
+- Section 3: redirect URLs, SMTP and email templates.
+- Section 2: roles, after the coach has signed up.
+- PesaPal is on **live** keys. To test in the sandbox, set the three secrets in section 1, then set the live values back.
+- Optional secret `SUPPORT_EMAIL` (default `support@wegofit.app`).
+
 ## 0. Before anything
 
 1. **Rotate every key that was shared in chat**: GitHub token, PesaPal consumer key and secret, OpenAI key, Supabase service-role key, Resend key. Use only the new values below.
@@ -15,7 +32,7 @@ Supabase project: `yswkyjfsxsbmshliphet` (the one `mobile/eas.json` points to).
 
 Older app builds cannot write subscriptions after this.
 
-1. Run the files in `supabase/migrations/` whose names start with `202612`, in order (`...0001` to `...0008`), in Dashboard → SQL Editor. Do **not** replay the older migration files on the live project.
+1. Run the files in `supabase/migrations/` whose names start with `202612`, in order (`...0001` to `...0009`), in Dashboard → SQL Editor. Do **not** replay the older migration files on the live project.
    `...0008_squad.sql` replaces every access rule on the Squad posts table. If you added your own rules there, note them first.
 2. Set the function secrets (Dashboard → Edge Functions → Secrets):
 

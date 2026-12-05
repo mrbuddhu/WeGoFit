@@ -155,3 +155,13 @@ create table public.water_logs (
   "litres" double precision,
   "logged_at" timestamp with time zone default now()
 );
+
+-- Constraints present in the live project (checked 5 December 2026).
+alter table public.profiles add constraint profiles_email_key unique (email);
+alter table public.subscriptions add constraint subscriptions_user_id_key unique (user_id);
+alter table public.subscriptions add constraint subscriptions_plan_check check (plan in ('monthly','annual'));
+alter table public.subscriptions add constraint subscriptions_currency_check check (currency in ('USD','UGX','KES'));
+alter table public.subscriptions add constraint subscriptions_status_check check (status in ('pending','active','expired','cancelled'));
+alter table public.challenge_progress add constraint challenge_progress_user_id_challenge_id_key unique (user_id, challenge_id);
+alter table public.badges_earned add constraint badges_earned_user_id_badge_id_key unique (user_id, badge_id);
+alter table public.user_points add constraint user_points_user_id_key unique (user_id);

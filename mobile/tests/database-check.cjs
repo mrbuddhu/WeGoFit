@@ -17,9 +17,14 @@ const COACH = '00000000-0000-4000-8000-00000000000c';
       $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth, public to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   `);
   await db.exec(fs.readFileSync(path.join(__dirname, 'fixtures/deployed_schema.sql'), 'utf8'));
+  // As in the live project: API roles hold the original tables, the service role only
+  // squad_feed, and tables created later get no access unless a migration grants it.
+  await db.exec(`
+    grant all on all tables in schema public to anon, authenticated;
+    grant all on public.squad_feed to service_role;
+  `);
   // Own-row policies standing in for the deployed ones.
   await db.exec(`
     alter table public.profiles enable row level security;
@@ -62,6 +67,11 @@ const COACH = '00000000-0000-4000-8000-00000000000c';
     await assert.rejects(as(A, () => db.exec(`insert into public.subscriptions (user_id,plan,status) values ('${A}','annual','active')`)), /permission denied|row-level/);
     await db.exec(`insert into public.subscriptions (user_id,plan,status,currency,amount) values ('${B}','monthly','pending','UGX',38000)`);
     await assert.rejects(as(B, () => db.exec(`update public.subscriptions set status='active'`)), /permission denied/);
+  });
+
+  await test('a failed payment can be recorded', async () => {
+    await db.exec(`update public.subscriptions set status='failed' where user_id='${B}'`);
+    await db.exec(`update public.subscriptions set status='pending' where user_id='${B}'`);
   });
 
   await test('a member sees only their own subscription rows', async () => {
@@ -208,6 +218,17 @@ const COACH = '00000000-0000-4000-8000-00000000000c';
     assert.ok(!JSON.stringify(board).includes('@'));
     for (const period of ['week', 'month']) await as(A, () => db.query(`select public.squad_leaderboard('${period}')`));
     await assert.rejects(as(A, () => db.query("select public.squad_leaderboard('year')")), /Unknown period/);
+  });
+
+  await test('new tables are readable and the server can reach every table', async () => {
+    await as(A, async () => {
+      for (const t of ['food_catalog', 'plan_prices', 'trials', 'push_tokens', 'squad_comments']) await db.query(`select * from public.${t}`);
+    });
+    await assert.rejects(as(A, () => db.exec('delete from public.food_catalog')), /permission denied/);
+    const tables = await rows("select tablename from pg_tables where schemaname='public'");
+    await db.exec('set role service_role');
+    try { for (const { tablename } of tables) await db.exec(`delete from public.${tablename} where false`); }
+    finally { await db.exec('reset role'); }
   });
 
   await test('deleting the auth user removes their rows only', async () => {
