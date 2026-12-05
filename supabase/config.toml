@@ -3,14 +3,22 @@ project_id = "wegofit"
 [functions.ai-coach]
 verify_jwt = true
 
-[functions.pesapal-credentials]
-verify_jwt = true
-
 [functions.pesapal-order]
 verify_jwt = true
 
+# Called by PesaPal, which has no Supabase token. The function verifies each
+# transaction with PesaPal before changing anything.
 [functions.pesapal-ipn]
 verify_jwt = false
 
 [functions.send-receipt-email]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.support-email]
+verify_jwt = true
+
+[functions.send-push]
 verify_jwt = true

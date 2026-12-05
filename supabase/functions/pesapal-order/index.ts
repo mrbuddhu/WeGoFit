@@ -1,134 +1,58 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { admin, corsHeaders, env, json, requireUser } from "../_shared/http.ts";
+import { pesapal, pesapalToken } from "../_shared/pesapal.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
-
-const PESAPAL_BASE_URL = "https://pay.pesapal.com/v3";
-const IPN_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/pesapal-ipn`;
-
-async function getPesapalToken(consumerKey: string, consumerSecret: string): Promise<string> {
-  const res = await fetch(`${PESAPAL_BASE_URL}/api/Auth/RequestToken`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({ consumer_key: consumerKey, consumer_secret: consumerSecret }),
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Pesapal auth failed (${res.status}): ${txt}`);
-  }
-  const data = await res.json();
-  if (!data.token) throw new Error(`No token in Pesapal response: ${JSON.stringify(data)}`);
-  return data.token as string;
-}
-
-async function registerIPN(token: string): Promise<string> {
-  const res = await fetch(`${PESAPAL_BASE_URL}/api/URLSetup/RegisterIPN`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-      "Authorization": `Bearer ${token}`,
-    },
-    body: JSON.stringify({ url: IPN_URL, ipn_notification_type: "GET" }),
-  });
-  const data = await res.json();
-  // ipn_id may already exist — either way return it
-  return (data.ipn_id ?? data.notification_id ?? "") as string;
-}
-
+// The app chooses only the plan and currency. Price, owner and reference are
+// decided here, and only the server writes the subscription row.
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
-  }
-
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
-    const consumerKey    = Deno.env.get("PESAPAL_CONSUMER_KEY");
-    const consumerSecret = Deno.env.get("PESAPAL_CONSUMER_SECRET");
+    const user = await requireUser(req);
+    if (!user?.email) return json({ error: "Sign in again before starting a payment." }, 401);
+    const { plan, currency } = await req.json();
+    const db = admin();
 
-    if (!consumerKey || !consumerSecret) {
-      throw new Error("Pesapal credentials not configured");
-    }
+    const { data: price, error: priceError } = await db.from("plan_prices").select("amount")
+      .eq("plan", plan).eq("currency", currency).maybeSingle();
+    if (priceError) throw new Error(priceError.message);
+    if (!price) return json({ error: "That plan is not available." }, 400);
 
-    const {
-      merchant_reference,
-      currency,
-      amount,
-      description,
-      email,
-      first_name,
-      last_name,
-    } = await req.json();
+    const { data: paid, error: paidError } = await db.rpc("has_paid_subscription", { uid: user.id });
+    if (paidError) throw new Error(paidError.message);
+    if (paid) return json({ error: "Your subscription is already active." }, 409);
 
-    if (!merchant_reference || !currency || !amount || !email) {
-      throw new Error("Missing required fields: merchant_reference, currency, amount, email");
-    }
-
-    // Step 1 — get auth token
-    const token = await getPesapalToken(consumerKey, consumerSecret);
-
-    // Step 2 — register IPN (idempotent)
-    const ipnId = await registerIPN(token);
-
-    // Step 3 — submit order
-    const orderBody = {
-      id:               merchant_reference,
-      currency:         currency,
-      amount:           Number(amount),
-      description:      description ?? "WeGoFit Subscription",
-      callback_url:     IPN_URL,
-      notification_id:  ipnId,
-      billing_address: {
-        email_address: email,
-        first_name:    first_name ?? "",
-        last_name:     last_name  ?? "",
-        phone_number:  "",
-        line_1:        "",
-        line_2:        "",
-        city:          "",
-        state:         "",
-        postal_code:   "",
-        zip_code:      "",
-        country_code:  currency === "KES" ? "KE" : currency === "UGX" ? "UG" : "US",
-      },
+    const reference = `GOFIT-${crypto.randomUUID().replace(/-/g, "").slice(0, 24).toUpperCase()}`;
+    const row = {
+      user_id: user.id, email: user.email, plan, currency, amount: price.amount, status: "pending",
+      pesapal_order_id: reference, pesapal_tracking_id: "", paid_at: null, next_billing_date: null,
+      updated_at: new Date().toISOString(),
     };
+    const { data: existing, error: lookupError } = await db.from("subscriptions").select("id")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+    const { error: saveError } = existing
+      ? await db.from("subscriptions").update(row).eq("id", existing.id)
+      : await db.from("subscriptions").insert(row);
+    if (saveError) throw new Error(saveError.message);
 
-    const orderRes = await fetch(`${PESAPAL_BASE_URL}/api/Transactions/SubmitOrderRequest`, {
-      method: "POST",
-      headers: {
-        "Content-Type":  "application/json",
-        "Accept":        "application/json",
-        "Authorization": `Bearer ${token}`,
+    const ipnUrl = `${env("SUPABASE_URL")}/functions/v1/pesapal-ipn`;
+    const token = await pesapalToken();
+    const ipn = await pesapal("/api/URLSetup/RegisterIPN", { token, body: { url: ipnUrl, ipn_notification_type: "GET" } });
+    const [first, ...rest] = String(user.user_metadata?.name ?? "WeGoFit User").split(" ");
+    const order = await pesapal("/api/Transactions/SubmitOrderRequest", {
+      token,
+      body: {
+        id: reference, currency, amount: Number(price.amount),
+        description: `WeGoFit ${plan === "annual" ? "Annual" : "Monthly"} Plan`,
+        callback_url: ipnUrl, notification_id: ipn.ipn_id,
+        billing_address: { email_address: user.email, first_name: first, last_name: rest.join(" "), country_code: currency === "UGX" ? "UG" : "" },
       },
-      body: JSON.stringify(orderBody),
     });
-
-    if (!orderRes.ok) {
-      const txt = await orderRes.text();
-      throw new Error(`Pesapal order submission failed (${orderRes.status}): ${txt}`);
-    }
-
-    const orderData = await orderRes.json();
-
-    if (!orderData.redirect_url) {
-      throw new Error(`No redirect_url from Pesapal: ${JSON.stringify(orderData)}`);
-    }
-
-    return new Response(
-      JSON.stringify({
-        redirect_url:     orderData.redirect_url,
-        order_tracking_id: orderData.order_tracking_id ?? "",
-        merchant_reference,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    if (!order.redirect_url) throw new Error("PesaPal did not return a payment page");
+    return json({ redirect_url: order.redirect_url, order_tracking_id: order.order_tracking_id ?? "", merchant_reference: reference });
   } catch (err) {
-    console.error("pesapal-order error:", (err as Error).message);
-    return new Response(
-      JSON.stringify({ error: (err as Error).message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    console.error("pesapal-order failed:", (err as Error).message);
+    return json({ error: "The payment could not be started. Please try again." }, 500);
   }
 });
