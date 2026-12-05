@@ -1,8 +1,8 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React from "react";
 import { View, Text } from "react-native";
-import Svg, { Circle, Rect, Polyline, Text as SvgText } from "react-native-svg";
-import { SW, C } from "../lib/constants";
+import Svg, { Circle, Polyline, Rect, Text as SvgText } from "react-native-svg";
+import { SW } from "../lib/constants";
 
 export function RouteMap({ positions, height = 200 }) {
   const appearance = useAppearance();
@@ -29,7 +29,12 @@ export function RouteMap({ positions, height = 200 }) {
   const toX = lng => PAD + (W - PAD * 2 - lngSpan * scale) / 2 + (lng - minLng) * scale;
   const toY = lat => PAD + (height - PAD * 2 - latSpan * scale) / 2 + (maxLat - lat) * scale;
 
-  const points = positions.map(p => `${toX(p.lng)},${toY(p.lat)}`).join(" ");
+  const segments = [];
+  for (const point of positions) {
+    const segment = point.segment ?? 0;
+    if (!segments.length || segments[segments.length - 1].id !== segment) segments.push({ id: segment, points: [] });
+    segments[segments.length - 1].points.push(`${toX(point.lng)},${toY(point.lat)}`);
+  }
   const last = positions[positions.length - 1];
   const first = positions[0];
 
@@ -37,9 +42,9 @@ export function RouteMap({ positions, height = 200 }) {
     <View style={{ borderRadius: 12, overflow: "hidden", backgroundColor: appearance.colors.cardLight }}>
       <Svg width={W} height={height}>
         <Rect width={W} height={height} fill={appearance.colors.cardLight} />
-        {positions.length >= 2 && (
-          <Polyline points={points} fill="none" stroke={appearance.colors.green} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-        )}
+        {segments.filter(segment => segment.points.length >= 2).map(segment => (
+          <Polyline key={segment.id} points={segment.points.join(" ")} fill="none" stroke={appearance.colors.green} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        ))}
         {/* Start dot */}
         <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={6} fill={appearance.colors.white} />
         <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill={appearance.colors.bg} fontSize={7} fontWeight="bold">S</SvgText>

@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../lib/supabase";
 import { userTypeFor } from "../services/roles";
 import { unregisterPush } from "../services/push";
+import { workout } from "../services/workoutStore";
 import { getAuthErrorMessage } from "../services/sync";
 
 const AuthCtx = createContext(null);
@@ -258,6 +259,7 @@ function AuthProvider({ children }) {
   async function logout() {
     try { if (session?.userId) await reminderManager.disable(session.userId); }
     catch (_e) { Alert.alert("Reminder cleanup incomplete", "Sign-out will continue. Turn off WeGoFit notifications in phone settings if reminders continue. The app will retry cleanup before enabling another account's reminders."); }
+    await workout.clear().catch(() => {});
     await unregisterPush();
     try { await supabase.auth.signOut(); } catch (_e) {}
     try {

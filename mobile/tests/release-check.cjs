@@ -137,12 +137,11 @@ test('password recovery has an app link and reset form', () => {
   assert.ok(root.includes('if (passwordRecovery) return <PasswordRecoveryScreen />'));
 });
 test('source guards for workout lifecycle (not device tests)', () => {
-  const text=source('src/screens/ExerciseScreen.js');
-  assert.ok(text.includes('Date.now() - clock.startedAt'));
-  assert.ok(text.includes('if (timerRef.current !== null) return'));
-  assert.ok(text.includes('operationRef.current'));
-  assert.ok(text.includes('stopSensors()'));
-  assert.ok(text.includes('await addExercise('));
+  const screen=source('src/screens/ExerciseScreen.js'), store=source('src/services/workoutStore.js');
+  assert.ok(!screen.includes('paused in the background'));
+  assert.ok(!/next === "background"[sS]{0,80}pause/.test(store));
+  assert.ok(store.includes('foregroundService') && store.includes('TaskManager.defineTask'));
+  assert.ok(screen.includes('await addExercise('));
 });
 test('all local imports resolve and source parses', () => {
   let files=0;

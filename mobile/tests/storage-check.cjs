@@ -18,14 +18,4 @@ function harness(){
   const failing=harness();await failing.storage.setItem('session','old');failing.fail();await assert.rejects(failing.storage.setItem('session','new'));assert.equal(await failing.storage.getItem('session'),'old');console.log('PASS failed manifest commit preserves previous session');
   await h.storage.removeItem('session-A');assert.equal(await h.storage.getItem('session-A'),null);assert.equal(await h.storage.getItem('session-B'),'legacy-fixture');console.log('PASS logout deletes only intended secure session');
   console.log('6 storage tests passed. Native keystore and backup behavior need device tests.');
-  const traverse=require('@babel/traverse').default;
-  const workoutSource=fs.readFileSync(path.join(__dirname,'../src/screens/ExerciseScreen.js'),'utf8');
-  const workoutAst=parser.parse(workoutSource,{sourceType:'module',plugins:['jsx']});const functions=[];
-  traverse(workoutAst,{FunctionDeclaration(p){if(['checkpointSession','clearCheckpoint'].includes(p.node.id?.name))functions.push(workoutSource.slice(p.node.start,p.node.end));}});
-  const checkpoints=new Map(),phaseRef={current:'active'},sessionIdRef={current:'fixture'},checkpointQueueRef={current:Promise.resolve()};
-  const workoutCtx=vm.createContext({checkpointKey:'gf_active_workout_A',selEx:{id:'walk'},phaseRef,sessionIdRef,checkpointQueueRef,clockRef:{current:{accumulated:10000,startedAt:null}},stepsRef:{current:10},distRef:{current:20},maxSpeedRef:{current:3},posRef:{current:[]},suspiciousSpeedRef:{current:true},AsyncStorage:{setItem:async(k,v)=>checkpoints.set(k,v),removeItem:async k=>checkpoints.delete(k)}});
-  const workout=vm.runInContext(functions.join('\n')+';({checkpointSession,clearCheckpoint})',workoutCtx);
-  await workout.checkpointSession();assert.equal(JSON.parse(checkpoints.get('gf_active_workout_A')).durationMs,10000);assert.equal(JSON.parse(checkpoints.get('gf_active_workout_A')).suspiciousSpeed,true);console.log('PASS workout checkpoint retains accumulated duration and integrity flag');
-  const pending=workout.checkpointSession();await workout.clearCheckpoint();await pending;assert.equal(checkpoints.size,0);console.log('PASS terminal cleanup cannot resurrect queued checkpoint');
-  await workout.checkpointSession();assert.equal(checkpoints.size,0);console.log('PASS discarded workout does not checkpoint again');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

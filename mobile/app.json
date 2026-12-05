@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeGoFit",
     "slug": "WeGoFit",
-    "version": "1.0.5",
+    "version": "1.0.7",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "wegofit",
@@ -16,7 +16,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "WeGoFit uses your location to track outdoor workouts."
+          "locationWhenInUsePermission": "WeGoFit uses your location to measure distance, pace and route during outdoor workouts.",
+          "locationAlwaysAndWhenInUsePermission": "WeGoFit uses your location in the background to keep recording an outdoor workout while your screen is locked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [
@@ -38,11 +42,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.wegofit.mobile",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "WeGoFit uses your location to track outdoor workouts.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "WeGoFit uses your location to track outdoor workout routes.",
-        "NSMotionUsageDescription": "WeGoFit uses motion sensors to count steps and track workouts."
+        "NSLocationWhenInUseUsageDescription": "WeGoFit uses your location to measure distance, pace and route during outdoor workouts.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "WeGoFit uses your location in the background to keep recording an outdoor workout while your screen is locked.",
+        "NSMotionUsageDescription": "WeGoFit uses motion sensors to count steps and track workouts.",
+        "UIBackgroundModes": [
+          "location"
+        ]
       },
       "splash": {
         "image": "./assets/splash.png",
@@ -59,14 +66,17 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "versionCode": 17,
+      "versionCode": 19,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "ACTIVITY_RECOGNITION",
         "POST_NOTIFICATIONS",
         "VIBRATE",
-        "RECEIVE_BOOT_COMPLETED"
+        "RECEIVE_BOOT_COMPLETED",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

@@ -1,4 +1,6 @@
 import "./src/lib/polyfills";
+// Defines the background location task, which must exist before React renders.
+import "./src/services/workoutStore";
 
 import React from "react";
 import { AppearanceProvider, useTheme } from "./src/contexts/AppearanceContext";

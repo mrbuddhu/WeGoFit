@@ -4,6 +4,7 @@ import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, A
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import { registerForPush } from "../services/push";
+import { WorkoutPill } from "../components/WorkoutPill";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -649,6 +650,9 @@ function ClientApp() {
         >
           {onboarded ? <AppTabs /> : <OnboardingScreen />}
         </NavigationContainer>
+        {activeRoute !== "Exercise" && (
+          <WorkoutPill userId={session?.userId} onPress={() => navigationRef.isReady() && navigationRef.navigate("Exercise")} />
+        )}
         {/* Login-session trial reminder modal */}
         <TrialReminderModal
           visible={showReminderModal && onboarded === true && activeRoute === "Home"}

@@ -1,971 +1,452 @@
 import { useAppearance } from "../contexts/AppearanceContext";
-import { estimateWorkoutCalories, workoutSeconds, formatWorkoutDuration } from "../utils/workoutMetrics";
+import { workoutSeconds, formatWorkoutDuration } from "../utils/workoutMetrics";
 import React, { useState, useEffect, useContext, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  Dimensions,
-  AppState,
-  Platform,
-} from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Crypto from "expo-crypto";
+import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
-import { trackingType, assessFix } from "../utils/tracking";
-import Svg, { Circle, Polyline, Rect, Text as SvgText } from "react-native-svg";
-
-import S from "../lib/styles";
-import { ROSE, C, SH, SW } from "../lib/constants";
+import { trackingType } from "../utils/tracking";
+import { ROSE } from "../lib/constants";
 import { Ctx } from "../contexts/AppContext";
-import { haversine, fmtDur, fmtPace } from "../utils/calculations";
-import {
-  getWorkoutThreshold,
-  calculateIntegrityScore,
-  fmtDurationSec,
-} from "../utils/workoutVerification";
+import { getWorkoutThreshold, calculateIntegrityScore } from "../utils/workoutVerification";
 import { EX_LIBRARY, CAT_PILL, CATEGORY_META } from "../data/exercises";
-import { Card, Row, Spacer, NudgeBanner } from "../components/shared";
+import { Row, NudgeBanner } from "../components/shared";
+import { RouteMap } from "../components/RouteMap";
+import { workout, useWorkout } from "../services/workoutStore";
+import { activeSeconds, averageKmh, paceText, clockText } from "../lib/workoutCore";
+import { useBackHandler } from "../utils/useBackHandler";
 
-let Pedometer = null;
-try { Pedometer = require("expo-sensors").Pedometer; } catch (_e) { Pedometer = null; }
+const MOVING_TYPES = ["walking", "running", "cycling", "hiking"];
+const GPS_WAIT_SEC = 30;
 
-// ─── ROUTE MAP ───────────────────────────────────────────────────────────────
-function RouteMap({ positions, height = 200 }) {
+function usePalette() {
   const appearance = useAppearance();
-  if (positions.length === 0) {
-    return (
-      <View style={{ height, backgroundColor: appearance.colors.cardLight, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ color: appearance.colors.greyDim, fontSize: 13 }}>Waiting for GPS...</Text>
+  return {
+    appearance,
+    bg: appearance.color("#FFF9F5", "backgroundColor"),
+    card: appearance.color("#FFFFFF", "backgroundColor"),
+    soft: appearance.color("#FFF0E8", "backgroundColor"),
+    border: appearance.color("#EDE7E3", "borderColor"),
+    text: appearance.color("#29272B", "color"),
+    muted: appearance.color("#777278", "color"),
+    accent: appearance.colors.accentText,
+    amber: appearance.colors.amber,
+    onAccent: appearance.color("#29272B", "onAccent"),
+  };
+}
+
+function BigButton({ label, onPress, outline, color }) {
+  const p = usePalette();
+  return (
+    <TouchableOpacity onPress={onPress} style={{ flex: 1, minHeight: 54, borderRadius: 14, alignItems: "center", justifyContent: "center",
+      backgroundColor: outline ? p.soft : ROSE, borderWidth: outline ? 2 : 0, borderColor: color }}>
+      <Text style={{ color: outline ? color : p.onAccent, fontWeight: "800", fontSize: 16 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Stat({ icon, value, label }) {
+  const p = usePalette();
+  return (
+    <View style={{ flex: 1, backgroundColor: p.soft, borderRadius: 14, padding: 14, alignItems: "center", borderWidth: 1, borderColor: p.border }}>
+      <Text style={{ fontSize: 18, marginBottom: 4 }}>{icon}</Text>
+      <Text style={{ color: p.text, fontWeight: "800", fontSize: 20 }}>{value}</Text>
+      <Text style={{ color: p.muted, fontSize: 11, marginTop: 2, textAlign: "center" }}>{label}</Text>
+    </View>
+  );
+}
+
+// Full-screen 3-2-1 with a tap on each number, then recording starts.
+function Countdown({ onDone, onCancel }) {
+  const p = usePalette();
+  const [count, setCount] = useState(3);
+  useEffect(() => {
+    if (count === 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      onDone();
+      return undefined;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    const timer = setTimeout(() => setCount(count - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [count]);
+  return (
+    <Modal visible animationType="fade" onRequestClose={onCancel}>
+      <View style={{ flex: 1, backgroundColor: p.bg, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ color: ROSE, fontSize: 160, fontWeight: "800" }}>{count || "GO"}</Text>
+        <TouchableOpacity onPress={onCancel} style={{ padding: 16 }}>
+          <Text style={{ color: p.muted, fontSize: 15, fontWeight: "700" }}>Cancel</Text>
+        </TouchableOpacity>
       </View>
-    );
+    </Modal>
+  );
+}
+
+// Shown before Android asks for "Allow all the time".
+function BackgroundLocationExplainer({ onAllow, onSkip }) {
+  const p = usePalette();
+  return (
+    <Modal visible animationType="slide" onRequestClose={onSkip}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: p.bg, padding: 24, justifyContent: "center" }}>
+        <Text style={{ fontSize: 56, textAlign: "center" }}>📍</Text>
+        <Text style={{ color: p.text, fontSize: 22, fontWeight: "800", textAlign: "center", marginVertical: 16 }}>
+          Keep recording with your screen off
+        </Text>
+        <Text style={{ color: p.muted, fontSize: 15, lineHeight: 23, textAlign: "center", marginBottom: 28 }}>
+          WeGoFit uses your location, including in the background, to measure the distance, pace and route of outdoor
+          workouts while your screen is locked or you use another app. Location is only recorded during a workout you
+          start, and stops when you pause or finish it.{"\n\n"}On the next screen, choose "Allow all the time".
+        </Text>
+        <View style={{ flexDirection: "row" }}><BigButton label="Continue" onPress={onAllow} /></View>
+        <TouchableOpacity onPress={onSkip} style={{ padding: 16, alignItems: "center" }}>
+          <Text style={{ color: p.muted, fontWeight: "700" }}>Not now</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function ReadyScreen({ exercise, onBack, onStart }) {
+  const p = usePalette();
+  const canGoOutside = MOVING_TYPES.includes(trackingType(exercise));
+  const [outdoor, setOutdoor] = useState(canGoOutside);
+  useBackHandler(onBack);
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }}>
+      <StatusBar style={p.appearance.isDark ? "light" : "dark"} backgroundColor="transparent" translucent={true} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
+        <TouchableOpacity onPress={onBack} style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }}>
+          <Text style={{ color: p.text, fontSize: 16, fontWeight: "700" }}>← Back</Text>
+        </TouchableOpacity>
+        <View style={{ alignItems: "center", paddingVertical: 24 }}>
+          <Text style={{ fontSize: 80 }}>{exercise.emoji}</Text>
+          <Text style={{ color: p.text, fontSize: 26, fontWeight: "800", marginTop: 12, textAlign: "center", paddingHorizontal: 24 }}>{exercise.name}</Text>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap", justifyContent: "center", paddingHorizontal: 16 }}>
+            {[exercise.duration, exercise.calories, exercise.difficulty].map((v, i) => (
+              <View key={i} style={{ backgroundColor: p.soft, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}>
+                <Text style={{ color: p.text, fontSize: 12, fontWeight: "600" }}>{v}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {canGoOutside && (
+          <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, marginBottom: 20 }}>
+            {[[true, "🌳 Outdoor", "GPS distance and pace"], [false, "🏠 Indoor", "Steps and time"]].map(([value, label, note]) => (
+              <TouchableOpacity key={label} onPress={() => setOutdoor(value)} accessibilityState={{ selected: outdoor === value }}
+                style={{ flex: 1, borderRadius: 14, padding: 14, alignItems: "center", borderWidth: 2,
+                  borderColor: outdoor === value ? ROSE : p.border, backgroundColor: outdoor === value ? p.soft : p.card }}>
+                <Text style={{ color: p.text, fontWeight: "800" }}>{label}</Text>
+                <Text style={{ color: p.muted, fontSize: 11, marginTop: 4 }}>{note}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        <View style={{ paddingHorizontal: 16, marginBottom: 20 }}>
+          <Text style={{ color: p.text, fontWeight: "800", fontSize: 18, marginBottom: 12 }}>How To Do It</Text>
+          {(exercise.instructions || []).map((step, i) => (
+            <View key={i} style={{ backgroundColor: p.card, borderRadius: 10, padding: 12, marginBottom: 8, flexDirection: "row", alignItems: "flex-start" }}>
+              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: ROSE, alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+                <Text style={{ color: p.onAccent, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
+              </View>
+              <Text style={{ color: p.text, fontSize: 14, flex: 1, lineHeight: 20 }}>{step.replace(/^\d+\.\s*/, "")}</Text>
+            </View>
+          ))}
+        </View>
+
+        {exercise.coachTip && (
+          <View style={{ marginHorizontal: 16, marginBottom: 20, backgroundColor: p.soft, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: ROSE, padding: 16 }}>
+            <Text style={{ color: p.accent, fontWeight: "700", fontSize: 13, marginBottom: 6 }}>💪 Coach TinaBarks says:</Text>
+            <Text style={{ color: p.text, fontSize: 14, lineHeight: 22 }}>{exercise.coachTip}</Text>
+          </View>
+        )}
+      </ScrollView>
+      <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", backgroundColor: p.bg, paddingHorizontal: 16, paddingBottom: 24, paddingTop: 12, borderTopWidth: 1, borderTopColor: p.border }}>
+        <BigButton label="🏃 Start Workout" onPress={() => onStart(canGoOutside && outdoor)} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function LiveScreen({ snapshot, onLeave }) {
+  const p = usePalette();
+  const { session, gps, pedometer, now } = snapshot;
+  const paused = session.status === "paused";
+  const seconds = activeSeconds(session, now);
+  const hasFix = gps === "ok";
+  const gpsProblem = session.outdoor && !paused && (gps === "denied" || gps === "disabled" || (gps === "searching" && seconds >= GPS_WAIT_SEC));
+
+  async function enableLocation() {
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (permission.status !== "granted") {
+      const asked = permission.canAskAgain === false ? permission : await Location.requestForegroundPermissionsAsync();
+      if (asked.status !== "granted") { await Linking.openSettings(); return; }
+    }
+    if (!(await Location.hasServicesEnabledAsync())) {
+      try { await Location.enableNetworkProviderAsync(); } catch (_declined) { return; }
+    }
+    workout.retryLocation();
   }
-
-  const W = SW - 32 - 32; // padding
-  const PAD = 20;
-  const lats = positions.map(p => p.lat);
-  const lngs = positions.map(p => p.lng);
-  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-  const latSpan = maxLat - minLat || 0.0001;
-  const lngSpan = maxLng - minLng || 0.0001;
-  const scaleX = (W - PAD * 2) / lngSpan;
-  const scaleY = (height - PAD * 2) / latSpan;
-  const scale = Math.min(scaleX, scaleY);
-
-  const toX = lng => PAD + (W - PAD * 2 - lngSpan * scale) / 2 + (lng - minLng) * scale;
-  const toY = lat => PAD + (height - PAD * 2 - latSpan * scale) / 2 + (maxLat - lat) * scale;
-
-  const segments = [];
-  for (const point of positions) {
-    const segment = point.segment ?? 0;
-    if (!segments.length || segments[segments.length - 1].id !== segment) segments.push({ id: segment, points: [] });
-    segments[segments.length - 1].points.push(`${toX(point.lng)},${toY(point.lat)}`);
-  }
-  const last = positions[positions.length - 1];
-  const first = positions[0];
 
   return (
-    <View style={{ borderRadius: 12, overflow: "hidden", backgroundColor: appearance.colors.cardLight }}>
-      <Svg width={W} height={height}>
-        <Rect width={W} height={height} fill={appearance.colors.cardLight} />
-        {segments.filter(segment => segment.points.length >= 2).map(segment => (
-          <Polyline key={segment.id} points={segment.points.join(" ")} fill="none" stroke={appearance.colors.green} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-        ))}
-        {/* Start dot */}
-        <Circle cx={toX(first.lng)} cy={toY(first.lat)} r={6} fill={appearance.colors.white} />
-        <SvgText x={toX(first.lng)} y={toY(first.lat) + 4} textAnchor="middle" fill={appearance.colors.bg} fontSize={7} fontWeight="bold">S</SvgText>
-        {/* Current dot */}
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={8} fill={appearance.colors.green} opacity={0.25} />
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={5} fill={appearance.colors.green} />
-        <Circle cx={toX(last.lng)} cy={toY(last.lat)} r={2} fill={appearance.colors.white} />
-      </Svg>
-    </View>
+    <SafeAreaView style={p.appearance.styles.screen}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <Row style={{ justifyContent: "space-between", paddingVertical: 14 }}>
+          <TouchableOpacity onPress={onLeave} accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Text style={{ color: p.text, fontWeight: "700", fontSize: 16 }}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={{ color: paused ? p.amber : "#EF4444", fontWeight: "800", fontSize: 13 }}>{paused ? "● PAUSED" : "● LIVE"}</Text>
+          <Text style={{ color: p.text, fontWeight: "700", fontSize: 15 }}>{session.exercise.emoji} {session.exercise.name}</Text>
+        </Row>
+
+        <View style={{ alignItems: "center", paddingVertical: 28, backgroundColor: p.card, borderRadius: 20, marginBottom: 16, borderWidth: 1, borderColor: p.border }}>
+          <Text style={{ color: p.muted, fontSize: 12, fontWeight: "600", letterSpacing: 2, marginBottom: 6 }}>DURATION</Text>
+          <Text style={{ color: p.accent, fontSize: 56, fontWeight: "800" }}>{clockText(seconds)}</Text>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+          <Stat icon="🔥" value={Math.round(session.kcalActive)} label="active kcal" />
+          <Stat icon="⚡" value={Math.round(session.kcalTotal)} label="total kcal" />
+        </View>
+
+        {session.outdoor && (
+          <>
+            <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+              <Stat icon="📍" value={(session.distance / 1000).toFixed(2)} label="km" />
+              <Stat icon="⏱" value={paceText(session.speed)} label="current /km" />
+              <Stat icon="📈" value={paceText(averageKmh(session, now))} label="average /km" />
+            </View>
+            {!hasFix && !gpsProblem && !paused && (
+              <Text style={{ color: p.muted, textAlign: "center", marginBottom: 12 }}>Searching for GPS…</Text>
+            )}
+            {gpsProblem && (
+              <View style={{ backgroundColor: p.soft, borderRadius: 14, padding: 14, marginBottom: 12, alignItems: "center", borderWidth: 1, borderColor: p.amber }}>
+                <Text style={{ color: p.amber, fontWeight: "700" }}>📍 GPS unavailable</Text>
+                <Text style={{ color: p.muted, fontSize: 12, textAlign: "center", marginTop: 4 }}>
+                  {gps === "denied" ? "Location permission is off." : gps === "disabled" ? "Your phone's Location is off." : "No signal yet. Move into the open."}
+                </Text>
+                <TouchableOpacity onPress={() => enableLocation().catch(error => Alert.alert("Location", error.message))} style={{ marginTop: 10, backgroundColor: ROSE, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 9 }}>
+                  <Text style={{ color: p.onAccent, fontWeight: "800" }}>Enable location</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        )}
+
+        {pedometer === "ok" && (
+          <View style={{ flexDirection: "row", marginBottom: 12 }}><Stat icon="👟" value={session.steps.toLocaleString()} label="steps this session" /></View>
+        )}
+        {(pedometer === "denied" || pedometer === "unavailable") && (
+          <Text style={{ color: p.amber, fontSize: 12, textAlign: "center", marginBottom: 12 }}>
+            👟 {pedometer === "denied" ? "Allow Physical activity to count steps." : "Step sensor is unavailable on this phone."}
+          </Text>
+        )}
+
+        {session.route.length > 1 && (
+          <View style={{ backgroundColor: p.card, borderRadius: 16, overflow: "hidden", marginBottom: 16, borderWidth: 1, borderColor: p.border }}>
+            <RouteMap positions={session.route} height={180} />
+          </View>
+        )}
+
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <BigButton outline color={p.amber} label={paused ? "▶ RESUME" : "⏸ PAUSE"} onPress={() => paused ? workout.resume() : workout.pause()} />
+          <BigButton label="⏹ FINISH" onPress={() => workout.finish()} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function SummaryScreen({ snapshot, onSaved }) {
+  const p = usePalette();
+  const { addExercise } = useContext(Ctx);
+  const savingRef = useRef(false);
+  const { session } = snapshot;
+  const type = trackingType(session.exercise);
+  const seconds = activeSeconds(session, snapshot.now);
+  const distanceKm = Math.round(session.distance / 10) / 100;
+  const avg = averageKmh(session, snapshot.now);
+  // Indoor walking, running and cycling have no route to check.
+  const checkType = !session.outdoor && MOVING_TYPES.includes(type) ? "indoor_cardio" : type;
+  const usesGps = getWorkoutThreshold(checkType).usesGPS;
+  const integrity = calculateIntegrityScore({ workoutType: checkType, distance_km: distanceKm, avgSpeed_kmh: avg, duration_sec: seconds, stepCount: session.steps });
+  if (session.suspicious) { integrity.vehicleFlag = true; integrity.isVerified = false; }
+
+  function discard() {
+    Alert.alert("Discard this session?", "Your workout data will be lost.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => workout.clear().then(onSaved) },
+    ]);
+  }
+  useBackHandler(discard);
+
+  async function handleSave() {
+    if (savingRef.current) return;
+    if (seconds < 1) { Alert.alert("Empty workout", "There is no recorded time to save."); return; }
+    savingRef.current = true;
+    try {
+      await addExercise({
+        id: session.id,
+        name: session.exercise.name,
+        exerciseId: session.exercise.id,
+        type,
+        durationMin: seconds / 60,
+        duration_sec: seconds,
+        // The diary counts active energy only; resting energy is already in the daily target.
+        caloriesBurned: Math.round(session.kcalActive),
+        totalCalories: Math.round(session.kcalTotal),
+        caloriesEstimated: true,
+        calorieModel: "MET_INTENSITY_V2",
+        distance_km: usesGps ? distanceKm : 0,
+        avgSpeed: usesGps ? avg : 0,
+        maxSpeed: usesGps ? session.maxSpeed : 0,
+        pace: usesGps ? paceText(avg) : "--",
+        stepCount: session.steps,
+        integrityScore: integrity.score,
+        verified: integrity.isVerified,
+        suspiciousSpeed: session.suspicious,
+        source: usesGps ? (integrity.isVerified ? "GPS_VERIFIED" : "GPS_UNVERIFIED") : (integrity.isVerified ? "STEPS_MET_VERIFIED" : "STEPS_MET_UNVERIFIED"),
+        loggedAt: new Date().toISOString(),
+      }, integrity.isVerified);
+      await workout.clear();
+      onSaved(integrity.isVerified ? "Workout saved." : "Saved. It did not meet the minimum activity for challenge points.");
+    } catch (_error) {
+      Alert.alert("Could not save session", "Your session is still available. Please try again.");
+    } finally { savingRef.current = false; }
+  }
+
+  return (
+    <SafeAreaView style={p.appearance.styles.screen}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <Text style={{ color: p.text, fontSize: 26, fontWeight: "800", textAlign: "center", marginBottom: 4 }}>Session Complete! ✅</Text>
+        <Text style={{ color: p.muted, fontSize: 16, textAlign: "center", marginBottom: 20 }}>{session.exercise.emoji} {session.exercise.name}</Text>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+          <Stat icon="⏱" value={clockText(seconds)} label="time" />
+          <Stat icon="🔥" value={Math.round(session.kcalActive)} label="active kcal" />
+          <Stat icon="⚡" value={Math.round(session.kcalTotal)} label="total kcal" />
+        </View>
+        {usesGps && (
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+            <Stat icon="📍" value={distanceKm.toFixed(2)} label="km" />
+            <Stat icon="📈" value={paceText(avg)} label="average /km" />
+          </View>
+        )}
+        {session.steps > 0 && <Text style={{ color: p.text, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>👟 {session.steps.toLocaleString()} steps</Text>}
+        <Text style={{ color: p.muted, fontSize: 11, textAlign: "center", marginBottom: 14 }}>Estimated from your weight and measured movement.</Text>
+        {session.route.length > 1 && (
+          <View style={{ backgroundColor: p.card, borderRadius: 16, overflow: "hidden", marginBottom: 16, borderWidth: 1, borderColor: p.border }}>
+            <RouteMap positions={session.route} height={180} />
+          </View>
+        )}
+
+        <View style={{ backgroundColor: p.card, borderRadius: 20, padding: 20, marginBottom: 20, borderWidth: 2, borderColor: integrity.isVerified ? "#4CAF50" : "#F59E0B" }}>
+          {integrity.vehicleFlag ? (
+            <Text style={{ color: p.muted, fontSize: 14, lineHeight: 20 }}>
+              🚗 Unusual speed detected. This looks like a vehicle, so the session will not be saved.
+            </Text>
+          ) : (
+            <>
+              <Row style={{ justifyContent: "space-between", marginBottom: 12 }}>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{integrity.isVerified ? "🏅" : "⚠️"} Workout Integrity Score</Text>
+                <Text style={{ fontSize: 20, fontWeight: "800", color: p.accent }}>{integrity.score}/100</Text>
+              </Row>
+              {integrity.checks.map((check, i) => (
+                <Row key={i} style={{ marginBottom: 8, gap: 8 }}>
+                  <Text style={{ width: 20 }}>{check.passed === true ? "✅" : check.passed === null ? "⚡" : "❌"}</Text>
+                  <Text style={{ color: p.muted, fontSize: 13, width: 70 }}>{check.label}</Text>
+                  <Text style={{ flex: 1, color: p.text, fontSize: 13, fontWeight: "600" }}>{check.value}</Text>
+                </Row>
+              ))}
+            </>
+          )}
+        </View>
+
+        {!integrity.vehicleFlag && <View style={{ flexDirection: "row", marginBottom: 12 }}><BigButton label="💾 Save Session" onPress={handleSave} /></View>}
+        <TouchableOpacity onPress={integrity.vehicleFlag ? () => workout.clear().then(onSaved) : discard} style={{ alignItems: "center", paddingVertical: 10 }}>
+          <Text style={{ color: p.muted, fontSize: 15 }}>{integrity.vehicleFlag ? "← Start New Session" : "🗑 Discard"}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 // ─── EXERCISE ─────────────────────────────────────────────────────────────────
 export function ExerciseScreen({ navigation, trainSubBar }) {
   const appearance = useAppearance();
-  const { profile, dayLog, addExercise, removeExercise, storageClientId } = useContext(Ctx);
-
-  // screen: "library" | "ready" | "active" | "paused" | "done"
-  const [screen,    setScreen]   = useState("library");
-  const [selEx,     setSelEx]    = useState(null);
-  const [catFilter, setCatFilter] = useState("all");
-  const [toast,     setToast]    = useState(null);
-
-  // live session state
-  const [elapsed,   setElapsed]  = useState(0);   // seconds
-  const [liveCal,   setLiveCal]  = useState(0);
-  const [positions, setPositions] = useState([]);
-  const [dist,      setDist]     = useState(0);    // metres
-  const [speed,     setSpeed]    = useState(0);    // km/h
-  const [maxSpeed,  setMaxSpeed] = useState(0);
-  const [gpsOk,     setGpsOk]   = useState(false);
-
-  const timerRef   = useRef(null);
-  const locSub     = useRef(null);
-  const appStateRef = useRef(AppState.currentState);
+  const { profile, dayLog, removeExercise, storageClientId } = useContext(Ctx);
+  const snapshot = useWorkout();
   const focused = useIsFocused();
-  const mountedRef = useRef(true);
-  const phaseRef = useRef("library");
-  const operationRef = useRef(0);
-  const startingRef = useRef(false);
-  const permissionDepthRef = useRef(0);
-  const backgroundPauseRef = useRef(null);
-  async function requestSensorPermission(getPermission, requestPermission, operation) {
-    const existing = await getPermission();
-    if (operation !== operationRef.current || !mountedRef.current) return existing;
-    if (existing.status === "granted" || existing.canAskAgain === false) return existing;
-    permissionDepthRef.current += 1;
-    try { return await requestPermission(); }
-    finally {
-      permissionDepthRef.current -= 1;
-      clearTimeout(backgroundPauseRef.current);
-      // Let Android restore its Activity after dismissing a permission sheet.
-      backgroundPauseRef.current = setTimeout(() => {
-        if (mountedRef.current && permissionDepthRef.current === 0 && appStateRef.current === "background" && phaseRef.current === "active") pauseSession("permission-background");
-      }, 1000);
-    }
-  }
-  const clockRef = useRef({ accumulated: 0, startedAt: null });
-  const stepsRef = useRef(0);
-  const stepBaseRef = useRef(0);
-  const lastFixRef = useRef(0);
-  const suspiciousSpeedRef = useRef(false);
-  const anchorRef = useRef(null);
-  const savingRef = useRef(false);
-  const routeSegmentRef = useRef(0);
-  const sessionIdRef = useRef(null);
-  const checkpointQueueRef = useRef(Promise.resolve());
-  const checkpointKey = storageClientId ? `gf_active_workout_${storageClientId}` : null;
+  const [screen, setScreen] = useState("library"); // library | ready
+  const [selEx, setSelEx] = useState(null);
+  const [catFilter, setCatFilter] = useState("all");
+  const [toast, setToast] = useState(null);
+  const [pending, setPending] = useState(null); // { outdoor, step: "explain" | "countdown" }
+  const session = snapshot.session?.userId === storageClientId ? snapshot.session : null;
 
-  // pedometer state
-  const [stepCount,      setStepCount]      = useState(0);
-  const [pedometerAvail, setPedometerAvail] = useState(false);
-  const [pedometerMessage, setPedometerMessage] = useState(null);
-  const pedometerSub          = useRef(null);
+  // Back on the live screen leaves it running; a pill on other tabs brings you back.
+  const leave = () => navigation?.navigate("Home");
+  useBackHandler(leave, focused && !!session && session.status !== "done");
 
-  // nudge banner
-  const [nudgeMsg,  setNudgeMsg]  = useState(null);
-  const nudgeShown5 = useRef(false);
-  const nudgeShown10 = useRef(false);
-  const distRef    = useRef(0);
-  const maxSpeedRef = useRef(0);
-  const posRef     = useRef([]);
-
-  async function checkpointSession() {
-    if (!checkpointKey || !selEx || !["active", "paused", "done"].includes(phaseRef.current)) return;
-    const clock = clockRef.current;
-    const durationMs = clock.accumulated + (clock.startedAt === null ? 0 : Math.max(0, Date.now() - clock.startedAt));
-    const payload = { version: 1, sessionId: sessionIdRef.current, exercise: selEx, durationMs,
-      steps: stepsRef.current, distance: distRef.current, maxSpeed: maxSpeedRef.current, positions: posRef.current,
-      suspiciousSpeed: suspiciousSpeedRef.current, phase: phaseRef.current };
-    const next = checkpointQueueRef.current.then(() => {
-      if (payload.sessionId !== sessionIdRef.current || phaseRef.current === "library") return;
-      return AsyncStorage.setItem(checkpointKey, JSON.stringify(payload));
-    });
-    checkpointQueueRef.current = next.catch(() => {});
-    await next;
-  }
-  function clearCheckpoint() {
-    phaseRef.current = "library";
-    const next = checkpointQueueRef.current.then(() => checkpointKey ? AsyncStorage.removeItem(checkpointKey) : undefined);
-    checkpointQueueRef.current = next.catch(() => {});
-    return next;
-  }
-  useEffect(() => {
-    let cancelled = false;
-    if (checkpointKey) AsyncStorage.getItem(checkpointKey).then(raw => {
-      if (!raw || cancelled || phaseRef.current !== "library") return;
-      const saved = JSON.parse(raw);
-      if (saved.version !== 1 || !saved.exercise || !Number.isFinite(saved.durationMs) || saved.durationMs < 0) return;
-      saved.exercise = EX_LIBRARY.find(ex => ex.id === saved.exercise.id) || saved.exercise;
-      sessionIdRef.current = saved.sessionId || Crypto.randomUUID();
-      clockRef.current = { accumulated: saved.durationMs, startedAt: null };
-      stepsRef.current = Math.max(0, Number(saved.steps) || 0);
-      distRef.current = Math.max(0, Number(saved.distance) || 0);
-      maxSpeedRef.current = Math.max(0, Number(saved.maxSpeed) || 0);
-      suspiciousSpeedRef.current = saved.suspiciousSpeed === true;
-      posRef.current = Array.isArray(saved.positions) ? saved.positions.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)).slice(-3000) : [];
-      routeSegmentRef.current = Math.max(0, ...posRef.current.map(p => Number(p.segment) || 0)) + 1;
-      phaseRef.current = saved.phase === "done" ? "done" : "paused";
-      setSelEx(saved.exercise); setElapsed(Math.floor(saved.durationMs / 1000)); setStepCount(stepsRef.current);
-      setDist(Math.round(distRef.current)); setPositions(posRef.current); setMaxSpeed(maxSpeedRef.current);
-      setScreen(phaseRef.current); setToast("Recovered your saved workout. Tap Resume to continue.");
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [checkpointKey]);
-  useEffect(() => {
-    const timer = setInterval(() => checkpointSession().catch(() => {}), 5000);
-    return () => { clearInterval(timer); checkpointSession().catch(() => {}); };
-  }, [selEx, checkpointKey]);
-
-  // formatted timer HH:MM:SS
-  function fmtElapsed(s) {
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    const pad = n => String(n).padStart(2, "0");
-    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
-  }
-
-  // avg speed km/h from distance + elapsed
-  function avgSpeedKmh() {
-    if (elapsed < 5 || dist < 10) return 0;
-    return Math.round((dist / 1000) / (elapsed / 3600) * 10) / 10;
-  }
-
-  // pace MM:SS /km
-  function paceStr(kmh) {
-    if (!kmh || kmh < 0.5) return "--:--";
-    const secPerKm = Math.round(3600 / kmh);
-    const m = Math.floor(secPerKm / 60);
-    const s = secPerKm % 60;
-    return `${m}:${String(s).padStart(2, "0")}`;
-  }
-
-  function refreshClock() {
-    const clock = clockRef.current;
-    const seconds = Math.floor((clock.accumulated + (clock.startedAt === null ? 0 : Date.now() - clock.startedAt)) / 1000);
-    setElapsed(seconds);
-    if (lastFixRef.current && Date.now() - lastFixRef.current > 15000) { setGpsOk(false); setSpeed(0); }
-    if (selEx) {
-      const weightKg = Number(profile?.weight_kg || profile?.weight) || 65;
-      const t = getWorkoutThreshold(trackingType(selEx));
-      const met = selEx.met || 8;
-      const calories = estimateWorkoutCalories(met, weightKg, seconds);
-      setLiveCal(calories);
-    }
-  }
-
-  function startTimer() {
-    if (timerRef.current !== null) return;
-    clockRef.current.startedAt = Date.now();
-    refreshClock();
-    timerRef.current = setInterval(refreshClock, 1000);
-  }
-
-  function stopTimer() {
-    if (clockRef.current.startedAt !== null) {
-      clockRef.current.accumulated += Math.max(0, Date.now() - clockRef.current.startedAt);
-      clockRef.current.startedAt = null;
-    }
-    clearInterval(timerRef.current);
-    timerRef.current = null;
-    if (mountedRef.current) refreshClock();
-  }
-
-  function stopPedometer() {
-    pedometerSub.current?.remove();
-    pedometerSub.current = null;
-  }
-
-  function stopSensors() {
-    locSub.current?.remove();
-    locSub.current = null;
-    stopPedometer();
-    anchorRef.current = null;
-  }
-
-  async function startPedometer(operation) {
+  async function prepare(outdoor) {
+    if (!outdoor) { setPending({ outdoor, step: "countdown" }); return; }
     try {
-      if (!Pedometer || !(await Pedometer.isAvailableAsync())) {
-        if (mountedRef.current && operation === operationRef.current) {
-          setPedometerAvail(false);
-          setPedometerMessage("Step sensor is unavailable on this device.");
-        }
-        return;
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (permission.status !== "granted" && permission.canAskAgain !== false) permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status === "granted") {
+        const background = await Location.getBackgroundPermissionsAsync();
+        if (background.status !== "granted" && background.canAskAgain !== false) { setPending({ outdoor, step: "explain" }); return; }
       }
-      const { status } = await requestSensorPermission(Pedometer.getPermissionsAsync, Pedometer.requestPermissionsAsync, operation);
-      if (!mountedRef.current || operation !== operationRef.current) return;
-      if (status !== "granted") {
-        setPedometerAvail(false);
-        setPedometerMessage("Enable Physical activity permission to count steps.");
-        return;
-      }
-      setPedometerAvail(true);
-      setPedometerMessage(null);
-      stepBaseRef.current = stepsRef.current;
-      const subscription = Pedometer.watchStepCount(evt => {
-        if (!mountedRef.current || operation !== operationRef.current || phaseRef.current !== "active") return;
-        // SDK 53 Android publishes a synthetic first baseline event of one.
-        const count = Math.max(0, Math.round(evt.steps || 0) - (Platform.OS === "android" ? 1 : 0));
-        stepsRef.current = Math.max(stepsRef.current, stepBaseRef.current + count);
-        setStepCount(stepsRef.current);
-      });
-      if (operation !== operationRef.current || !mountedRef.current) subscription.remove();
-      else pedometerSub.current = subscription;
-    } catch (_e) {
-      if (mountedRef.current && operation === operationRef.current) {
-        setPedometerAvail(false);
-        setPedometerMessage("Step counting could not start. Check Physical activity permission.");
-      }
+    } catch (error) {
+      console.log("[workout] permission check failed:", error?.message);
+    }
+    setPending({ outdoor, step: "countdown" });
+  }
+
+  async function allowBackground() {
+    const { outdoor } = pending;
+    setPending(null);
+    try { await Location.requestBackgroundPermissionsAsync(); } catch (error) { console.log("[workout] background permission:", error?.message); }
+    setPending({ outdoor, step: "countdown" });
+  }
+
+  async function begin() {
+    const { outdoor } = pending;
+    setPending(null);
+    setScreen("library");
+    await workout.start({ userId: storageClientId, exercise: selEx, outdoor, weightKg: Number(profile?.weight_kg || profile?.weight) });
+  }
+
+  function finished(message) {
+    setSelEx(null);
+    setScreen("library");
+    if (typeof message === "string") {
+      setToast(message);
+      setTimeout(() => setToast(null), 3500);
     }
   }
 
-  async function acquireSensors(operation) {
-    const threshold = getWorkoutThreshold(trackingType(selEx));
-    const needsGps = threshold.usesGPS;
-    if (!needsGps) {
-      if (mountedRef.current && operation === operationRef.current) setGpsOk(false);
-      if (threshold.usesPedometer) await startPedometer(operation);
-      else { setPedometerAvail(false); setPedometerMessage(null); }
-      return;
-    }
-    // Start motion independently of GPS acquisition; an indoor GPS wait must not
-    // delay counting steps or prevent the workout clock from running.
-    if (threshold.usesPedometer) await startPedometer(operation);
-    if (!mountedRef.current || operation !== operationRef.current) return;
-    try {
-      const { status } = await requestSensorPermission(Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync, operation);
-      if (!mountedRef.current || operation !== operationRef.current) return;
-      setGpsOk(false);
-      if (status !== "granted") {
-        setToast("Location permission is unavailable. The timer still runs; enable precise Location in Android settings to record a route.");
-      }
-      if (status === "granted") {
-        const enabled = await Location.hasServicesEnabledAsync();
-        if (!mountedRef.current || operation !== operationRef.current) return;
-        if (!enabled) {
-          setToast("Turn on your phone's Location to record distance. The workout timer still runs.");
-          return;
-        }
-        const subscription = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 5 },
-          location => {
-            if (!mountedRef.current || operation !== operationRef.current || phaseRef.current !== "active") return;
-            const maxKmh = getWorkoutThreshold(trackingType(selEx)).maxAvgSpeed_kmh;
-            const fix = assessFix(anchorRef.current, location, maxKmh);
-            if (fix.vehicleFlag) suspiciousSpeedRef.current = true;
-            if (fix.reason === "invalid_or_stale_fix") setGpsOk(false);
-            setSpeed(fix.speedKmh);
-            if (!fix.accepted) return;
-            lastFixRef.current = location.timestamp;
-            setGpsOk(true);
-            anchorRef.current = fix.point;
-            distRef.current += fix.metres;
-            setDist(Math.round(distRef.current));
-            // Bound display history; accumulated distance remains independent.
-            posRef.current = [...posRef.current, { ...fix.point, segment: routeSegmentRef.current }].slice(-3000);
-            setPositions(posRef.current);
-            if (fix.speedKmh > maxSpeedRef.current) {
-              maxSpeedRef.current = fix.speedKmh;
-              setMaxSpeed(fix.speedKmh);
-            }
-          }
-        );
-        if (!mountedRef.current || operation !== operationRef.current) subscription.remove();
-        else locSub.current = subscription;
-      }
-    } catch (_error) {
-      if (mountedRef.current && operation === operationRef.current) {
-        setGpsOk(false);
-        setToast("GPS could not start. Your timer continues; check Location settings.");
-      }
-    }
-  }
+  if (session?.status === "done") return <SummaryScreen snapshot={snapshot} onSaved={finished} />;
+  if (session) return <LiveScreen snapshot={snapshot} onLeave={leave} />;
 
-  function pauseSession(reason = "user") {
-    // No tokens, identity or coordinates in lifecycle diagnostics.
-    console.info("[WeGoFitWorkout] pause", { reason: typeof reason === "string" ? reason : "user", phase: phaseRef.current, appState: appStateRef.current });
-    ++operationRef.current;
-    startingRef.current = false;
-    stopTimer();
-    stopSensors();
-    phaseRef.current = "paused";
-    checkpointSession().catch(() => {});
-    if (mountedRef.current) { setSpeed(0); setScreen("paused"); }
-  }
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", next => {
-      // Permission sheets can report inactive OR background on Android.
-      // Defer only permission transitions; real background/navigation still pauses.
-      appStateRef.current = next;
-      if (next === "active") clearTimeout(backgroundPauseRef.current);
-      if (next === "background" && permissionDepthRef.current > 0) return;
-      if (next === "background" && phaseRef.current === "active") {
-        pauseSession("background");
-        setToast("Workout paused in the background. Tap Resume to continue.");
-      } else if (next === "background" && phaseRef.current === "starting") {
-        pauseSession("background-during-start");
-      }
-      appStateRef.current = next;
-    });
-    return () => subscription.remove();
-  }, [selEx, profile]);
-
-  useEffect(() => {
-    if (!focused && ["active", "starting"].includes(phaseRef.current)) pauseSession("navigation");
-  }, [focused]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearTimeout(backgroundPauseRef.current);
-      ++operationRef.current;
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-      stopSensors();
-    };
-  }, []);
-
-  async function beginSession(reset) {
-    console.info("[WeGoFitWorkout] begin", { reset, phase: phaseRef.current, appState: appStateRef.current, nativeState: AppState.currentState });
-    if (startingRef.current || phaseRef.current === "active") return;
-    startingRef.current = true;
-    phaseRef.current = "starting";
-    const operation = ++operationRef.current;
-    if (reset) {
-      sessionIdRef.current = Crypto.randomUUID();
-      clockRef.current = { accumulated: 0, startedAt: null };
-      stepsRef.current = 0; stepBaseRef.current = 0; suspiciousSpeedRef.current = false; lastFixRef.current = 0;
-      setElapsed(0); setLiveCal(0); setDist(0); setSpeed(0); setMaxSpeed(0); setPositions([]);
-      setStepCount(0); setPedometerAvail(false); setPedometerMessage(null); setNudgeMsg(null);
-      distRef.current = 0; maxSpeedRef.current = 0; posRef.current = [];
-      nudgeShown5.current = false; nudgeShown10.current = false;
-    }
-    anchorRef.current = null;
-    routeSegmentRef.current += 1;
-    startingRef.current = false;
-    // A foreground button tap is authoritative; a stale native AppState value
-    // must not silently reject Resume. Subsequent background events still pause.
-    appStateRef.current = "active";
-    phaseRef.current = "active";
-    startTimer();
-    setScreen("active");
-    setToast(null);
-    console.info("[WeGoFitWorkout] active", { timerRunning: timerRef.current !== null });
-    // Sensor/permission setup must not block the visible Resume action. The
-    // operation token prevents a late setup from reviving a paused session.
-    acquireSensors(operation).catch(() => {});
-  }
-
-  function startSession() { return beginSession(true); }
-  function resumeSession() { return beginSession(false); }
-
-  function finishSession() {
-    ++operationRef.current;
-    startingRef.current = false;
-    stopTimer();
-    stopSensors();
-    phaseRef.current = "done";
-    checkpointSession().catch(() => {});
-    setSpeed(0);
-    setScreen("done");
-  }
-
-  function discardSession() {
-    Alert.alert(
-      "Discard this session?",
-      "Your workout data will be lost.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: () => {
-          ++operationRef.current;
-          startingRef.current = false;
-          stopTimer();
-          stopSensors();
-          phaseRef.current = "library";
-          clearCheckpoint().catch(() => {}); setScreen("library"); setSelEx(null);
-        }},
-      ]
+  if (screen === "ready" && selEx) {
+    return (
+      <>
+        <ReadyScreen exercise={selEx} onBack={() => { setSelEx(null); setScreen("library"); }} onStart={prepare} />
+        {pending?.step === "explain" && (
+          <BackgroundLocationExplainer onAllow={allowBackground} onSkip={() => setPending({ ...pending, step: "countdown" })} />
+        )}
+        {pending?.step === "countdown" && <Countdown onDone={begin} onCancel={() => setPending(null)} />}
+      </>
     );
   }
 
   const todayEx     = dayLog?.exercise || [];
   const totalBurned = dayLog?.totals?.caloriesBurned || 0;
-  const totalMins   = todayEx.reduce((s, e) => s + (workoutSeconds(e) / 60), 0);
+  const totalMins   = Math.round(todayEx.reduce((s, e) => s + (workoutSeconds(e) / 60), 0));
   const filteredLib = catFilter === "all" ? EX_LIBRARY : EX_LIBRARY.filter(e => e.category === catFilter);
-  const distKm      = (dist / 1000).toFixed(2);
-  const avg         = avgSpeedKmh();
-
-  // Mid-session nudge alerts
-  useEffect(() => {
-    if (screen !== "active" || !selEx) return;
-    const t = getWorkoutThreshold(trackingType(selEx));
-    const elapsed_min = elapsed / 60;
-    const distanceKm  = dist / 1000;
-
-    if (t.usesGPS) {
-      if (!nudgeShown5.current && elapsed_min >= 5 && distanceKm < 0.1) {
-        nudgeShown5.current = true;
-        setNudgeMsg("🏃 Still warming up? We haven't detected much movement yet!");
-      }
-      if (!nudgeShown10.current && elapsed_min >= 10 && distanceKm < 0.2) {
-        nudgeShown10.current = true;
-        Alert.alert(
-          "Are you still working out? 🤔",
-          "We haven't detected much movement in the last 10 minutes.\n\nSessions without movement won't count toward challenges.",
-          [
-            { text: "Yes, I'm going! 💪", style: "default" },
-            { text: "End Session", style: "destructive", onPress: finishSession },
-          ]
-        );
-      }
-      const threshold = getWorkoutThreshold(trackingType(selEx));
-      if (speed > threshold.maxAvgSpeed_kmh && speed > 0) {
-        setNudgeMsg("🚗 You're moving very fast — are you in a vehicle?");
-      }
-    }
-  }, [elapsed, screen]);
-
-  // ── READY SCREEN ────────────────────────────────────────────────────────────
-  if (screen === "ready" && selEx) {
-    const catColor = selEx.categoryColor || ROSE;
-    const diffColor = selEx.difficulty === "Advanced" ? "#EF4444"
-      : selEx.difficulty === "Intermediate" ? ROSE : "#4CAF50";
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
-        <StatusBar style={appearance.isDark ? "light" : "dark"} backgroundColor="transparent" translucent={true} />
-        <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-          {/* Back button */}
-          <TouchableOpacity onPress={() => { setSelEx(null); clearCheckpoint().catch(() => {}); setScreen("library"); }}
-            style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }}>
-            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 16, fontWeight: "700" }}>← Back</Text>
-          </TouchableOpacity>
-
-          {/* Hero */}
-          <View style={{ alignItems: "center", paddingVertical: 24 }}>
-            <Text style={{ fontSize: 80 }}>{selEx.emoji}</Text>
-            <Text style={{ color: appearance.color("#29272B","color"), fontSize: 26, fontWeight: "800", marginTop: 12, textAlign: "center",
-              paddingHorizontal: 24 }}>{selEx.name}</Text>
-            {/* Badge row */}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap",
-              justifyContent: "center", paddingHorizontal: 16 }}>
-              {[selEx.duration, selEx.calories, selEx.difficulty].map((v, i) => (
-                <View key={i} style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 20,
-                  paddingHorizontal: 12, paddingVertical: 6 }}>
-                  <Text style={{ color: i === 2 ? diffColor : appearance.color("#29272B","color"), fontSize: 12, fontWeight: "600" }}>{v}</Text>
-                </View>
-              ))}
-            </View>
-            {/* Home workout badge */}
-            <View style={{ marginTop: 14, backgroundColor: appearance.color("rgba(255,107,53,0.15)","backgroundColor"), borderRadius: 20,
-              paddingHorizontal: 14, paddingVertical: 6,
-              borderWidth: 1, borderColor: ROSE }}>
-              <Text style={{ color: appearance.colors.accentText, fontSize: 12, fontWeight: "700" }}>🏠 Home Workout — No Equipment</Text>
-            </View>
-          </View>
-
-          {/* Instructions */}
-          <View style={{ paddingHorizontal: 16, marginBottom: 20 }}>
-            <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 18, marginBottom: 12 }}>
-              How To Do It
-            </Text>
-            {(selEx.instructions || []).map((step, i) => (
-              <View key={i} style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 10, padding: 12,
-                marginBottom: 8, flexDirection: "row", alignItems: "flex-start" }}>
-                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: ROSE,
-                  alignItems: "center", justifyContent: "center", marginRight: 10, marginTop: 1, flexShrink: 0 }}>
-                  <Text style={{ color: appearance.color("#29272B","color"), fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
-                </View>
-                <Text style={{ color: appearance.color("#29272B","color"), fontSize: 14, flex: 1, lineHeight: 20 }}>
-                  {step.replace(/^\d+\.\s*/, "")}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Coach Tip */}
-          {selEx.coachTip && (
-            <View style={{ marginHorizontal: 16, marginBottom: 20,
-              backgroundColor: appearance.color("rgba(255,107,53,0.1)","backgroundColor"), borderRadius: 12,
-              borderLeftWidth: 4, borderLeftColor: ROSE, padding: 16 }}>
-              <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 13, marginBottom: 6 }}>
-                💪 Coach TinaBarks says:
-              </Text>
-              <Text style={{ color: appearance.color("#29272B","color"), fontSize: 14, lineHeight: 22 }}>
-                {selEx.coachTip}
-              </Text>
-            </View>
-          )}
-
-          {/* Cal/min info */}
-          <View style={{ marginHorizontal: 16, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14, padding: 16,
-            borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"), marginBottom: 16 }}>
-            <Row>
-              <Text style={{ fontSize: 18, marginRight: 10 }}>🔥</Text>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "600", fontSize: 15 }}>
-                ~{selEx.calPerMin} cal/min · MET {selEx.met}
-              </Text>
-            </Row>
-          </View>
-        </ScrollView>
-
-        {/* Start Workout CTA — fixed bottom */}
-        <View style={{ position: "absolute", bottom: 0, left: 0, right: 0,
-          backgroundColor: appearance.color("#FFF9F5","backgroundColor"), paddingHorizontal: 16, paddingBottom: 24, paddingTop: 12,
-          borderTopWidth: 1, borderTopColor: appearance.color("#EDE7E3","borderTopColor") }}>
-          <TouchableOpacity onPress={startSession}
-            style={{ height: 56, borderRadius: 14, backgroundColor: ROSE,
-              alignItems: "center", justifyContent: "center",
-              shadowColor: ROSE, shadowRadius: 12, shadowOpacity: 0.35, shadowOffset: { width: 0, height: 4 } }}>
-            <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>🏃 Start Workout</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  // ── ACTIVE / PAUSED SCREEN ───────────────────────────────────────────────────
-  if (screen === "active" || screen === "paused") {
-    const isPaused = screen === "paused";
-    const usesGps = getWorkoutThreshold(trackingType(selEx)).usesGPS;
-    return (
-      <SafeAreaView style={appearance.styles.screen}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          {/* Status bar */}
-          <Row style={{ justifyContent: "space-between", paddingVertical: 14 }}>
-            <Row>
-              <View style={{ width: 10, height: 10, borderRadius: 5, marginRight: 6,
-                backgroundColor: isPaused ? appearance.colors.amber : appearance.color("#EF4444","backgroundColor") }} />
-              <Text style={{ color: isPaused ? appearance.colors.amber : appearance.color("#EF4444","color"), fontWeight: "700", fontSize: 13 }}>
-                {isPaused ? "PAUSED" : "LIVE"}
-              </Text>
-            </Row>
-            <Row>
-              <Text style={{ fontSize: 20, marginRight: 6 }}>{selEx?.emoji}</Text>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15 }}>{selEx?.name}</Text>
-            </Row>
-          </Row>
-
-          {toast && <NudgeBanner message={toast} onDismiss={() => setToast(null)} />}
-          {/* Big timer */}
-          <View style={{ alignItems: "center", paddingVertical: 28,
-            backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, marginBottom: 16,
-            borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
-            shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } }}>
-            <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, fontWeight: "600", letterSpacing: 2, marginBottom: 6 }}>
-              DURATION
-            </Text>
-            <Text style={{ color: appearance.colors.accentText, fontSize: 56, fontWeight: "800", letterSpacing: -1 }}>
-              {fmtElapsed(elapsed)}
-            </Text>
-          </View>
-
-          {/* Stat boxes */}
-          <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
-            <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 14, alignItems: "center",
-              borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-              <Text style={{ fontSize: 20, marginBottom: 4 }}>🔥</Text>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 22 }}>{liveCal}</Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>calories</Text>
-            </View>
-            {gpsOk ? (
-              <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 14, alignItems: "center",
-                borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-                <Text style={{ fontSize: 20, marginBottom: 4 }}>📍</Text>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 22 }}>{distKm}</Text>
-                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>km</Text>
-              </View>
-            ) : (
-              <View style={{ flex: 1, backgroundColor: appearance.color("rgba(245,158,11,0.12)","backgroundColor"), borderRadius: 14, padding: 14, alignItems: "center",
-                borderWidth: 1, borderColor: appearance.color("rgba(245,158,11,0.25)","borderColor"), justifyContent: "center" }}>
-                <Text style={{ color: appearance.colors.amber, fontSize: 11, textAlign: "center", fontWeight: "600" }}>
-                  {usesGps ? "📍 GPS unavailable" : "👟 Indoor tracking"}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {gpsOk && (
-            <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
-              <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 14, alignItems: "center",
-                borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-                <Text style={{ fontSize: 18, marginBottom: 4 }}>⚡</Text>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 20 }}>{speed}</Text>
-                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>km/h speed</Text>
-              </View>
-              <View style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 14, alignItems: "center",
-                borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-                <Text style={{ fontSize: 18, marginBottom: 4 }}>📈</Text>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 20 }}>{paceStr(avg)}</Text>
-                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>/km pace</Text>
-              </View>
-            </View>
-          )}
-
-          {/* Step counter */}
-          {pedometerAvail && (
-            <View style={{ backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 12,
-              borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"), flexDirection: "row", alignItems: "center" }}>
-              <Text style={{ fontSize: 20, marginRight: 10 }}>👟</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 20 }}>
-                  {stepCount.toLocaleString()}
-                </Text>
-                <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 1 }}>steps this session</Text>
-              </View>
-              <View style={{ backgroundColor: appearance.color("rgba(16,185,129,0.12)","backgroundColor"), borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
-                <Text style={{ color: appearance.color("#256B28","color"), fontSize: 11, fontWeight: "700" }}>{isPaused ? "PAUSED" : stepCount > 0 ? "ACTIVE" : "WARMING UP"}</Text>
-              </View>
-            </View>
-          )}
-          {!!pedometerMessage && (
-            <View style={{ backgroundColor: appearance.color("rgba(245,158,11,0.12)","backgroundColor"), borderRadius: 12, padding: 12, marginBottom: 12,
-              borderWidth: 1, borderColor: appearance.color("rgba(245,158,11,0.25)","borderColor") }}>
-              <Text style={{ color: appearance.color("#825500","color"), fontSize: 12, textAlign: "center" }}>👟 {pedometerMessage}</Text>
-            </View>
-          )}
-
-          {/* Nudge banner */}
-          {nudgeMsg && (
-            <NudgeBanner message={nudgeMsg} onDismiss={() => setNudgeMsg(null)} />
-          )}
-
-          {/* Route map */}
-          {gpsOk && positions.length > 1 && (
-            <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, overflow: "hidden", marginBottom: 16,
-              borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-              <RouteMap positions={positions} height={180} />
-            </View>
-          )}
-
-          {/* Controls */}
-          <Row style={{ gap: 10 }}>
-            <TouchableOpacity
-              onPress={isPaused ? resumeSession : pauseSession}
-              style={{ flex: 1, paddingVertical: 16, borderRadius: 14, alignItems: "center",
-                backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderWidth: 2, borderColor: appearance.colors.amber }}>
-              <Text style={{ color: appearance.colors.amber, fontWeight: "800", fontSize: 16 }}>
-                {isPaused ? "▶ RESUME" : "⏸ PAUSE"}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={finishSession}
-              style={{ flex: 1, paddingVertical: 16, borderRadius: 14, alignItems: "center",
-                backgroundColor: ROSE,
-                shadowColor: ROSE, shadowRadius: 8, shadowOpacity: 0.3, shadowOffset: { width: 0, height: 3 } }}>
-              <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 16 }}>⏹ FINISH</Text>
-            </TouchableOpacity>
-          </Row>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  // ── DONE / SUMMARY SCREEN ────────────────────────────────────────────────────
-  if (screen === "done" && selEx) {
-    const avg2           = avgSpeedKmh();
-    const distKmFinal    = Math.round(distRef.current / 10) / 100;
-    const isStationary   = !getWorkoutThreshold(trackingType(selEx)).usesGPS;
-    const weightKg       = Number(profile?.weight_kg || profile?.weight) || 65;
-    const durationHr     = elapsed / 3600;
-    const met            = selEx.met || 8;
-    const finalCal = estimateWorkoutCalories(met, weightKg, elapsed);
-    const calSource = "📊 Estimated from weight, exercise & active duration";
-    const integrity   = calculateIntegrityScore({
-      workoutType:  trackingType(selEx),
-      distance_km:  distKmFinal,
-      avgSpeed_kmh: avg2,
-      duration_sec: elapsed,
-      stepCount,
-    });
-    if (suspiciousSpeedRef.current) { integrity.vehicleFlag = true; integrity.isVerified = false; }
-    const scoreColor = integrity.score >= 80 ? ROSE : integrity.score >= 60 ? "#4CAF50" : integrity.score >= 41 ? "#F59E0B" : "#EF4444";
-    const scoreBarW  = `${integrity.score}%`;
-
-    async function handleSave() {
-      if (savingRef.current) return;
-      if (elapsed < 1) { Alert.alert("Empty workout", "Resume and record some workout time before saving, or discard this session."); return; }
-      savingRef.current = true;
-      try {
-      if (integrity.vehicleFlag || suspiciousSpeedRef.current) {
-        Alert.alert(
-          "Session Not Counted 🚗",
-          "This session detected vehicle-speed movement and won't be saved.\n\nStart a new session when ready to run!",
-          [{ text: "OK", style: "default", onPress: () => { clearCheckpoint().catch(() => {}); setScreen("library"); setSelEx(null); } }]
-        );
-        return;
-      }
-      const durationMin = elapsed / 60;
-      await addExercise({
-        id:             sessionIdRef.current || Crypto.randomUUID(),
-        name:           selEx.name,
-        exerciseId:     selEx.id,
-        type:           trackingType(selEx),
-        durationMin,
-        duration_sec: elapsed,
-        caloriesBurned: finalCal,
-        caloriesEstimated: true,
-        calorieModel: "MET_TIME_V1",
-        distance_km:    isStationary ? 0 : distKmFinal,
-        avgSpeed:       isStationary ? 0 : avg2,
-        maxSpeed:       isStationary ? 0 : maxSpeedRef.current,
-        pace:           isStationary ? "--" : paceStr(avg2),
-        stepCount,
-        integrityScore: integrity.score,
-        verified:       integrity.isVerified && !suspiciousSpeedRef.current,
-        suspiciousSpeed: suspiciousSpeedRef.current,
-        source:         isStationary
-          ? (integrity.isVerified ? "STEPS_MET_VERIFIED" : "STEPS_MET_UNVERIFIED")
-          : (integrity.isVerified ? "GPS_VERIFIED"       : "GPS_UNVERIFIED"),
-        loggedAt:       new Date().toISOString(),
-      }, integrity.isVerified);
-      await clearCheckpoint();
-      if (integrity.isVerified) {
-        clearCheckpoint().catch(() => {}); setScreen("library"); setSelEx(null);
-        setToast("Workout saved on this device. Cloud sync is checked separately.");
-        setTimeout(() => setToast(null), 3500);
-      } else {
-        Alert.alert(
-          "Session Saved ⚠️",
-          "Your session was saved but didn't meet the minimum activity thresholds.\n\nNo challenge credit or points awarded this time — keep pushing! 💪",
-          [{ text: "Got it!", style: "default", onPress: () => { clearCheckpoint().catch(() => {}); setScreen("library"); setSelEx(null); } }]
-        );
-      }
-      } catch (_error) {
-        Alert.alert("Could not save session", "Your session is still available. Please try again.");
-      } finally { savingRef.current = false; }
-    }
-
-    return (
-      <SafeAreaView style={appearance.styles.screen}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          <Text style={{ color: appearance.color("#29272B","color"), fontSize: 26, fontWeight: "800", textAlign: "center", marginBottom: 4 }}>
-            Session Complete! ✅
-          </Text>
-          <Row style={{ justifyContent: "center", marginBottom: 20 }}>
-            <Text style={{ fontSize: 22, marginRight: 6 }}>{selEx.emoji}</Text>
-            <Text style={{ color: appearance.color("#777278","color"), fontSize: 16 }}>{selEx.name}</Text>
-          </Row>
-
-          {/* Stats summary */}
-          <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20, marginBottom: 16,
-            borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"),
-            shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } }}>
-            <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
-              {[
-                { v: fmtElapsed(elapsed),                                    l: "time"     },
-                ...(!isStationary ? [{ v: gpsOk ? `${distKmFinal}km` : "--", l: "distance" }] : []),
-                { v: `${finalCal}`,                                          l: "calories" },
-              ].map(s => (
-                <View key={s.l} style={{ flex: 1, alignItems: "center", backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 12 }}>
-                  <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 18 }}>{s.v}</Text>
-                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>{s.l}</Text>
-                </View>
-              ))}
-            </View>
-            {pedometerAvail && (
-              <Row style={{ justifyContent: "center", gap: 6 }}>
-                <Text style={{ fontSize: 16 }}>👟</Text>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700" }}>{stepCount.toLocaleString()} steps</Text>
-              </Row>
-            )}
-            <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, textAlign: "center", marginTop: 8 }}>
-              {calSource}
-            </Text>
-            {gpsOk && (
-              <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-                {[
-                  { l: "Avg Speed", v: `${avg2} km/h` },
-                  { l: "Max Speed", v: `${maxSpeed} km/h` },
-                  { l: "Avg Pace",  v: `${paceStr(avg2)} /km` },
-                ].map(s => (
-                  <View key={s.l} style={{ flex: 1, alignItems: "center" }}>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{s.l}</Text>
-                    <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15 }}>{s.v}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-
-          {/* Route map */}
-          {gpsOk && positions.length > 1 && (
-            <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, overflow: "hidden", marginBottom: 16,
-              borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-              <RouteMap positions={positions} height={180} />
-            </View>
-          )}
-
-          {/* ── INTEGRITY CARD ── */}
-          <View style={{
-            backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 20, marginBottom: 20,
-            borderWidth: 2,
-            borderColor: integrity.vehicleFlag ? appearance.color("#F59E0B","borderColor") : integrity.isVerified ? appearance.color("#4CAF50","borderColor") : appearance.color("#F59E0B","borderColor"),
-            shadowColor: appearance.color("#000","shadowColor"), shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 },
-          }}>
-            {integrity.vehicleFlag ? (
-              <>
-                <Text style={{ fontSize: 18, fontWeight: "800", color: appearance.color("#F59E0B","color"), marginBottom: 8 }}>🚗 Unusual Speed Detected</Text>
-                <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, lineHeight: 20 }}>
-                  Average speed was {avg2} km/h — too fast for {selEx.name}.{"\n\n"}
-                  Looks like you might have been in a vehicle! No worries — start a fresh session when you're ready to run! 🏃
-                </Text>
-                <View style={{ backgroundColor: appearance.color("rgba(245,158,11,0.12)","backgroundColor"), borderRadius: 10, padding: 10, marginTop: 12 }}>
-                  <Text style={{ color: appearance.color("#F59E0B","color"), fontWeight: "700", fontSize: 13, textAlign: "center" }}>Session will not be saved</Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <Row style={{ justifyContent: "space-between", marginBottom: 12 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "800", color: appearance.color("#29272B","color") }}>
-                    {integrity.isVerified ? "🏅" : "⚠️"} Workout Integrity Score
-                  </Text>
-                  <Text style={{ fontSize: 20, fontWeight: "800", color: scoreColor }}>
-                    {integrity.score}<Text style={{ fontSize: 12, color: appearance.color("#777278","color") }}>/100</Text>
-                  </Text>
-                </Row>
-
-                {/* Score bar */}
-                <View style={{ height: 8, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 4, marginBottom: 16, overflow: "hidden" }}>
-                  <View style={{ height: 8, width: scoreBarW, backgroundColor: scoreColor, borderRadius: 4 }} />
-                </View>
-
-                {/* Check rows */}
-                {integrity.checks.map((c, i) => (
-                  <Row key={i} style={{ marginBottom: 8, gap: 8 }}>
-                    <Text style={{ width: 20, fontSize: 14 }}>
-                      {c.passed === true ? "✅" : c.passed === null ? "⚡" : "❌"}
-                    </Text>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, width: 70 }}>{c.label}</Text>
-                    <Text style={{ flex: 1, color: appearance.color("#29272B","color"), fontSize: 13, fontWeight: "600" }}>{c.value}</Text>
-                    <Text style={{ color: scoreColor, fontSize: 12, fontWeight: "700" }}>+{c.points}</Text>
-                  </Row>
-                ))}
-
-                {/* Verdict */}
-                <View style={{
-                  marginTop: 12, borderRadius: 12, padding: 12,
-                  backgroundColor: integrity.isVerified ? appearance.color("rgba(16,185,129,0.12)","backgroundColor") : appearance.color("rgba(245,158,11,0.12)","backgroundColor"),
-                }}>
-                  <Text style={{ color: integrity.isVerified ? appearance.color("#256B28","color") : appearance.color("#F59E0B","color"), fontWeight: "800", fontSize: 14, textAlign: "center" }}>
-                    {integrity.isVerified
-                      ? "✅ VERIFIED SESSION — Full challenge credit awarded!"
-                      : "⚠️ LOW ACTIVITY — Minimum thresholds not met. You've got this next time! 💪"}
-                  </Text>
-                </View>
-              </>
-            )}
-          </View>
-
-          {!integrity.vehicleFlag && (
-            <TouchableOpacity onPress={handleSave}
-              style={{ paddingVertical: 17, borderRadius: 16, alignItems: "center",
-                backgroundColor: ROSE, marginBottom: 12,
-                shadowColor: ROSE, shadowRadius: 12, shadowOpacity: 0.35, shadowOffset: { width: 0, height: 4 } }}>
-              <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "800", fontSize: 17 }}>💾 Save Session</Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity onPress={discardSession} style={{ alignItems: "center", paddingVertical: 10 }}>
-            <Text style={{ color: appearance.color("#777278","color"), fontSize: 15 }}>{integrity.vehicleFlag ? "← Start New Session" : "🗑 Discard"}</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
 
   // ── LIBRARY SCREEN (default) ─────────────────────────────────────────────────
   const catMeta = catFilter !== "all" ? CATEGORY_META[catFilter] : null;
@@ -978,7 +459,7 @@ export function ExerciseScreen({ navigation, trainSubBar }) {
         <View style={{ position: "absolute", top: 60, left: 24, right: 24, zIndex: 999,
           backgroundColor: appearance.color("#1A1A1A","backgroundColor"), borderRadius: 12, padding: 14, alignItems: "center",
           shadowColor: appearance.color("#000","shadowColor"), shadowRadius: 12, shadowOpacity: 0.2, shadowOffset: { width: 0, height: 4 } }}>
-          <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 14 }}>{toast}</Text>
+          <Text style={{ color: appearance.color("#FFFFFF","onAccent"), fontWeight: "700", fontSize: 14, textAlign: "center" }}>{toast}</Text>
         </View>
       )}
 
