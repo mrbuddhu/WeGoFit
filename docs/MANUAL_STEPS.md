@@ -11,13 +11,14 @@ Done on the live project:
 - Database files `202612050001` to `...0009` applied.
 - All seven functions deployed; `pesapal-credentials` deleted.
 - Public `brand` bucket created with `logo.png`.
+- Coach role assigned to the client's coach account.
 - Tested with temporary accounts (then deleted): sign-up, trial, food search, logging, Squad, leaderboard, coach access, account deletion.
 
 Still to do (needs a project Owner or Administrator unless noted):
 
 - Add credit to the OpenAI account. AI coach and AI food estimates fail without it.
 - Section 3: redirect URLs, SMTP and email templates.
-- Section 2: roles, after the coach has signed up.
+- Section 2: owner test accounts (the coach is already set).
 - PesaPal is on **live** keys. To test in the sandbox, set the three secrets in section 1, then set the live values back.
 - Optional secret `SUPPORT_EMAIL` (default `support@wegofit.app`).
 
