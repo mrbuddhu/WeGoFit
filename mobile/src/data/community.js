@@ -47,38 +47,13 @@ const MILESTONE_LEVELS = [
   { min: 900,  max: 1170, level: "Elite",     emoji: "👑", tagline: "WeGoFit Legend",      perk: "Permanent Legend crown + personal shoutout from Coach TinaBarks",         color: "#FFD700" },
 ];
 
-const MOCK_LEADERBOARD = [
-  { rank:1,  name:"Sarah K.",  initials:"SK", points:2840, streak:21, plan:"annual",  color:"#A83208" },
-  { rank:2,  name:"John D.",   initials:"JD", points:1920, streak:14, plan:"monthly", color:"#6366F1" },
-  { rank:3,  name:"Mary L.",   initials:"ML", points:1640, streak:8,  plan:"annual",  color:"#256B28" },
-  { rank:4,  name:"Anna B.",   initials:"AB", points:1420, streak:5,  plan:"annual",  color:"#F59E0B" },
-  { rank:5,  name:"Mike R.",   initials:"MR", points:1180, streak:2,  plan:"monthly", color:"#12666E" },
-  { rank:6,  name:"Grace N.",  initials:"GN", points:1060, streak:12, plan:"monthly", color:"#FB923C" },
-  { rank:7,  name:"David O.",  initials:"DO", points:940,  streak:6,  plan:"annual",  color:"#12666E" },
-  { rank:8,  name:"Faith M.",  initials:"FM", points:820,  streak:4,  plan:"monthly", color:"#12666E" },
-  { rank:9,  name:"Peter K.",  initials:"PK", points:710,  streak:3,  plan:"free",    color:"#14B8A6" },
-  { rank:10, name:"Joyce W.",  initials:"JW", points:580,  streak:1,  plan:"monthly", color:"#8B5CF6" },
-];
-
-const MOCK_FEED = [
-  { id:"f0",   userId:"coach", userName:"Coach TinaBarks", userInitials:"CT", isCoach:true, isPinned:true, type:"announcement", content:"Welcome to the WeGoFit Squad! 🎉 This is YOUR space to celebrate wins, share progress and motivate each other. Every step counts! Let's crush our goals together! 💪", emoji:"🌸", likes:47, likedBy:[], comments:12, postedAt: new Date(Date.now()-7200000).toISOString() },
-  { id:"f1",   userId:"mock_sarah",  userName:"Sarah K.",  userInitials:"SK", type:"workout",     content:"Just completed my first 5K run! Feeling absolutely amazing!", emoji:"🏃", stats:{ distance:"5.2km", duration:"32:14", calories:312 }, likes:8,  likedBy:[], comments:3,  postedAt: new Date(Date.now()-7200000).toISOString()   },
-  { id:"f2",   userId:"mock_john",   userName:"John D.",   userInitials:"JD", type:"badge",       content:"Just unlocked the \"Week Warrior\" badge! 7 days straight — no days off!", emoji:"🏆", stats:{ points:150 }, likes:12, likedBy:[], comments:5, postedAt: new Date(Date.now()-18000000).toISOString()  },
-  { id:"f3",   userId:"mock_mary",   userName:"Mary L.",   userInitials:"ML", type:"meal",        content:"Crushed my meal plan today! Ugali + sukuma wiki + tilapia for lunch — healthy AND delicious!", emoji:"🥗", stats:{ calories:1780, target:1800 }, likes:6,  likedBy:[], comments:2, postedAt: new Date(Date.now()-86400000).toISOString() },
-  { id:"f4",   userId:"mock_anna",   userName:"Anna B.",   userInitials:"AB", type:"streak",      content:"Day 5 of my logging streak! Consistency is key. Small steps every day 🔥", emoji:"🔥", stats:{ streak:5 }, likes:9,  likedBy:[], comments:1, postedAt: new Date(Date.now()-172800000).toISOString() },
-  { id:"f5",   userId:"mock_mike",   userName:"Mike R.",   userInitials:"MR", type:"weight",      content:"Down 1.5kg this week following the WeGoFit meal plan! This actually works!", emoji:"⚖️", stats:{ lost:"1.5kg" }, likes:15, likedBy:[], comments:6, postedAt: new Date(Date.now()-259200000).toISOString() },
-  { id:"f6",   userId:"mock_grace",  userName:"Grace N.",  userInitials:"GN", type:"achievement", content:"Hit my water goal 3 days in a row! Never knew hydration could feel this good 💧", emoji:"💧", stats:{ days:3 }, likes:7,  likedBy:[], comments:2, postedAt: new Date(Date.now()-345600000).toISOString() },
-  { id:"f7",   userId:"mock_david",  userName:"David O.",  userInitials:"DO", type:"workout",     content:"Just burned 520 calories in one session! Coach TinaBarks workouts are no joke 💪", emoji:"🔥", stats:{ calories:520 }, likes:11, likedBy:[], comments:4, postedAt: new Date(Date.now()-432000000).toISOString() },
-  { id:"f8",   userId:"mock_faith",  userName:"Faith M.",  userInitials:"FM", type:"meal",        content:"Made uji with milk and banana this morning — perfect high-protein breakfast!", emoji:"🌅", stats:{}, likes:5,  likedBy:[], comments:1, postedAt: new Date(Date.now()-518400000).toISOString() },
-];
-
 const PRESET_CHALLENGES = [
-  { id:"ch001", title:"7-Day Clean Eating Challenge",      emoji:"🥗", type:"nutrition",   description:"Log all 4 meals every day for 7 consecutive days. Show TinaBarks you can eat clean for a full week!", durationDays:7,  goal:{ metric:"meals_logged",       target:28, unit:"meals" }, reward:"🏅 Clean Eater Badge + 200 points",                   prize:"Free 1-month subscription",                  participants:24, isActive:true },
-  { id:"ch002", title:"5K Running Challenge",               emoji:"🏃", type:"workout",     description:"Complete a 5K GPS run this week. Track it live in WeGoFit to count!", durationDays:7,  goal:{ metric:"distance_km",         target:5,  unit:"km"    }, reward:"🏅 5K Club Badge + 200 points",                        prize:"WeGoFit water bottle 💧",                     participants:18, isActive:true },
-  { id:"ch003", title:"Hydration Hero Challenge",           emoji:"💧", type:"water",       description:"Hit your 2L daily water goal for 7 days in a row. Hydration = fat loss!", durationDays:7,  goal:{ metric:"water_days",          target:7,  unit:"days"  }, reward:"💧 Fish Vibes Badge + 150 points",                    prize:"Shoutout from Coach TinaBarks 📣",            participants:31, isActive:true },
-  { id:"ch004", title:"30-Day Transformation Challenge",    emoji:"⚖️", type:"weight_loss", description:"Lose at least 2kg in 30 days using WeGoFit meal plans and workouts.", durationDays:30, goal:{ metric:"weight_lost_kg",      target:2,  unit:"kg"    }, reward:"🦋 Transformation Titan Badge + 500 pts",             prize:"3-month free subscription 🎁",               participants:42, isActive:true },
-  { id:"ch005", title:"Sleep Champion Challenge",           emoji:"😴", type:"sleep",       description:"Log 7+ hours of sleep for 5 out of 7 days this week.", durationDays:7,  goal:{ metric:"good_sleep_days",     target:5,  unit:"days"  }, reward:"👑 Sleep Champion Badge + 200 pts",                   prize:"Recovery tips PDF from TinaBarks",            participants:19, isActive:true },
-  { id:"ch006", title:"East African Healthy Eating",        emoji:"🌍", type:"nutrition",   description:"Log 3 traditional East African meals from the WeGoFit African database this week.", durationDays:7,  goal:{ metric:"african_foods_logged", target:3, unit:"meals" }, reward:"🌍 East Africa Eats Badge + 150 pts",                 prize:"Featured in WeGoFit community feed 📸",       participants:37, isActive:true },
+  { id:"ch001", title:"7-Day Clean Eating Challenge",      emoji:"🥗", type:"nutrition",   description:"Log all 4 meals every day for 7 consecutive days. Show TinaBarks you can eat clean for a full week!", durationDays:7,  goal:{ metric:"meals_logged",       target:28, unit:"meals" }, reward:"🏅 Clean Eater Badge + 200 points",                   prize:"Free 1-month subscription",                  isActive:true },
+  { id:"ch002", title:"5K Running Challenge",               emoji:"🏃", type:"workout",     description:"Complete a 5K GPS run this week. Track it live in WeGoFit to count!", durationDays:7,  goal:{ metric:"distance_km",         target:5,  unit:"km"    }, reward:"🏅 5K Club Badge + 200 points",                        prize:"WeGoFit water bottle 💧",                     isActive:true },
+  { id:"ch003", title:"Hydration Hero Challenge",           emoji:"💧", type:"water",       description:"Hit your 2L daily water goal for 7 days in a row. Hydration = fat loss!", durationDays:7,  goal:{ metric:"water_days",          target:7,  unit:"days"  }, reward:"💧 Fish Vibes Badge + 150 points",                    prize:"Shoutout from Coach TinaBarks 📣",            isActive:true },
+  { id:"ch004", title:"30-Day Transformation Challenge",    emoji:"⚖️", type:"weight_loss", description:"Lose at least 2kg in 30 days using WeGoFit meal plans and workouts.", durationDays:30, goal:{ metric:"weight_lost_kg",      target:2,  unit:"kg"    }, reward:"🦋 Transformation Titan Badge + 500 pts",             prize:"3-month free subscription 🎁",               isActive:true },
+  { id:"ch005", title:"Sleep Champion Challenge",           emoji:"😴", type:"sleep",       description:"Log 7+ hours of sleep for 5 out of 7 days this week.", durationDays:7,  goal:{ metric:"good_sleep_days",     target:5,  unit:"days"  }, reward:"👑 Sleep Champion Badge + 200 pts",                   prize:"Recovery tips PDF from TinaBarks",            isActive:true },
+  { id:"ch006", title:"East African Healthy Eating",        emoji:"🌍", type:"nutrition",   description:"Log 3 traditional East African meals from the WeGoFit African database this week.", durationDays:7,  goal:{ metric:"african_foods_logged", target:3, unit:"meals" }, reward:"🌍 East Africa Eats Badge + 150 pts",                 prize:"Featured in WeGoFit community feed 📸",       isActive:true },
 ];
 
 const CHALLENGE_TYPE_COLORS = {
@@ -118,6 +93,6 @@ const ACHIEVEMENTS = [
 
 export {
   POINTS, RARITY_CONFIG, BADGES, BADGE_CATEGORIES, MILESTONE_LEVELS,
-  MOCK_LEADERBOARD, MOCK_FEED, PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS,
+  PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS,
   SLEEP_TIPS, SECURITY_QUESTIONS, ACHIEVEMENTS,
 };

@@ -11,7 +11,9 @@ import { Ctx, useTheme } from "../contexts/AppContext"
 import { AuthCtx } from "../contexts/AuthContext"
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared"
 import { BadgeCard } from "./MealPlannerScreen"
-import { BADGES, BADGE_CATEGORIES, RARITY_CONFIG, MILESTONE_LEVELS, MOCK_LEADERBOARD, MOCK_FEED, PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS, POINTS } from "../data/community"
+import { BADGES, BADGE_CATEGORIES, RARITY_CONFIG, MILESTONE_LEVELS, PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS, POINTS } from "../data/community"
+import { useLeaderboard, LeaderboardList } from "../components/leaderboard"
+import { loadSquadFeed, toggleSquadLike, editSquadPost, deleteSquadPost, loadSquadComments, addSquadComment, squadTime } from "../services/squad"
 import { timeAgo } from "../utils/mealPlan"
 import { supabase } from "../lib/supabase"
 import AsyncStorage from "@react-native-async-storage/async-storage"
@@ -64,7 +66,7 @@ export function BadgeUnlockOverlay({ badge, onClose, onShare, onViewAll }) {
 }
 
 // ─── CHALLENGE PROGRESS SCREEN ────────────────────────────────────────────────
-export function ChallengeProgressScreen({ challenge, progress, onBack }) {
+export function ChallengeProgressScreen({ challenge, progress, joinedCount, onBack }) {
   const appearance = useAppearance();
   const pct = Math.min(progress / challenge.goal.target, 1);
   const typeColor = CHALLENGE_TYPE_COLORS[challenge.type] || ROSE;
@@ -88,9 +90,6 @@ export function ChallengeProgressScreen({ challenge, progress, onBack }) {
     return { dayNum, isDone, isCurrent, isFuture };
   });
 
-  const myRank = MOCK_LEADERBOARD.filter(u => u.points > (progress * 10)).length + 1;
-  const top3   = MOCK_LEADERBOARD.slice(0, 3);
-
   // SVG ring params
   const R = 70, CIRC = 2 * Math.PI * R;
 
@@ -111,7 +110,7 @@ export function ChallengeProgressScreen({ challenge, progress, onBack }) {
           <Text style={{ fontSize: 24, marginBottom: 6 }}>{challenge.emoji}</Text>
           <Text style={{ fontSize: 20, fontWeight: "800", color: appearance.color("#29272B","color"), lineHeight: 26 }}>{challenge.title}</Text>
           <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), marginTop: 4 }}>
-            {challenge.durationDays}-day challenge · {challenge.participants} participants
+            {challenge.durationDays}-day challenge{joinedCount ? ` · ${joinedCount} joined` : ""}
           </Text>
         </View>
 
@@ -211,32 +210,6 @@ export function ChallengeProgressScreen({ challenge, progress, onBack }) {
           </Text>
         </View>
 
-        {/* Leaderboard position */}
-        <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 16, padding: 16, marginBottom: 16 }}>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: appearance.color("#29272B","color"), marginBottom: 12 }}>
-            🏆 Leaderboard
-          </Text>
-          <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.1)","backgroundColor"), borderRadius: 10, padding: 10, marginBottom: 12,
-            borderWidth: 1, borderColor: appearance.color("rgba(255,107,53,0.3)","borderColor"), alignItems: "center" }}>
-            <Text style={{ fontSize: 12, color: appearance.color("#777278","color") }}>Your position</Text>
-            <Text style={{ fontSize: 24, fontWeight: "800", color: appearance.color("#A83208","color") }}>#{myRank}</Text>
-            <Text style={{ fontSize: 12, color: appearance.color("#777278","color") }}>out of {challenge.participants} participants</Text>
-          </View>
-          {top3.map((u, i) => (
-            <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 10,
-              paddingVertical: 8, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
-              <Text style={{ fontSize: 16, width: 24 }}>
-                {i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"}
-              </Text>
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: u.color,
-                alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 12 }}>{u.initials}</Text>
-              </View>
-              <Text style={{ flex: 1, fontSize: 13, fontWeight: "600", color: appearance.color("#29272B","color") }}>{u.name}</Text>
-              <Text style={{ fontSize: 12, color: appearance.color("#A83208","color"), fontWeight: "700" }}>{u.points} pts</Text>
-            </View>
-          ))}
-        </View>
       </View>
     </ScrollView>
   );
@@ -272,10 +245,9 @@ export function CommunityScreen({ navigation }) {
   const [postToast,       setPostToast]        = useState(null);  // success message string
 
   const currentUserId   = session?.userId || null;
-  const currentEmail    = session?.email  || null;
   const isCoachSession  = session?.userType === "coach";
-  const COACH_EMAILS    = ["gofit.fitnessapp@gmail.com", "arintina77@gmail.com"];
   const isCoach         = isCoachSession;
+  const leaderboard     = useLeaderboard(lbFilter);
 
   // Show community standards once per device
   useEffect(() => {
@@ -287,30 +259,6 @@ export function CommunityScreen({ navigation }) {
       }
     })();
   }, []);
-
-  // ── helpers ──────────────────────────────────────────────────────────────────
-  function mapDbPost(row) {
-    const type = row.post_type || row.type || "thought";
-    const TYPE_EMOJIS = { thought:"💬", workout:"🏃", meal:"🍽️", challenge:"🏆", water:"💧" };
-    return {
-      id:           row.id,
-      userId:       row.user_id,
-      userName:     row.user_name || "Member",
-      userInitials: row.user_initials || "?",
-      isCoach:      row.is_coach || false,
-      isPinned:     row.is_pinned || false,
-      type,
-      emoji:        row.emoji || TYPE_EMOJIS[type] || "✨",
-      content:      row.content || "",
-      stats:        row.workout_data || null,
-      likes:        row.likes || 0,
-      likedBy:      row.liked_by || [],
-      comments:     row.comments || 0,
-      postedAt:     row.created_at,
-      edited:       row.edited || false,
-      editedAt:     row.edited_at || null,
-    };
-  }
 
   function formatTimestamp(ts) {
     if (!ts) return "";
@@ -330,11 +278,8 @@ export function CommunityScreen({ navigation }) {
   // ── load feed from Supabase ───────────────────────────────────────────────────
   async function fetchFeed() {
     setFeedLoading(true);
-    const { data, error } = await supabase
-      .from("squad_feed")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (!error && data) setFeedPosts(data.map(mapDbPost));
+    try { setFeedPosts(await loadSquadFeed()); }
+    catch (_) { /* The list already shown stays; the next refresh retries. */ }
     setFeedLoading(false);
   }
 
@@ -391,90 +336,55 @@ export function CommunityScreen({ navigation }) {
   // ── like / unlike a post ──────────────────────────────────────────────────────
   async function toggleLike(post) {
     if (!currentUserId) return;
-    const uid = currentUserId;
-    const alreadyLiked = (post.likedBy || []).includes(uid);
-    const newLikedBy   = alreadyLiked
-      ? (post.likedBy || []).filter(id => id !== uid)
-      : [...(post.likedBy || []), uid];
-    const newLikes = Math.max(0, alreadyLiked ? post.likes - 1 : post.likes + 1);
-
-    // optimistic update
-    setFeedPosts(prev => prev.map(p => p.id === post.id
-      ? { ...p, likes: newLikes, likedBy: newLikedBy } : p));
-
-    await supabase.from("squad_feed")
-      .update({ likes: newLikes, liked_by: newLikedBy })
-      .eq("id", post.id);
+    try {
+      const { likes, liked } = await toggleSquadLike(post.id);
+      setFeedPosts(prev => prev.map(p => p.id === post.id
+        ? { ...p, likes, likedBy: liked ? [...p.likedBy.filter(id => id !== currentUserId), currentUserId] : p.likedBy.filter(id => id !== currentUserId) }
+        : p));
+    } catch (_) { Alert.alert("Like not saved", "Check your connection and try again."); }
   }
 
-  // ── load comments for a post ──────────────────────────────────────────────────
+  // ── comments ──────────────────────────────────────────────────────────────────
   async function loadComments(postId) {
     try {
-      const { data } = await supabase
-        .from("squad_comments")
-        .select("*")
-        .eq("post_id", postId)
-        .order("created_at", { ascending: true });
-      if (data) setComments(prev => ({ ...prev, [postId]: data }));
-    } catch (_) {}
+      const rows = await loadSquadComments(postId);
+      setComments(prev => ({ ...prev, [postId]: rows }));
+    } catch (_) { Alert.alert("Comments not loaded", "Check your connection and try again."); }
   }
 
   async function submitComment(postId) {
-    if (!commentInput.trim()) return;
-    const text     = commentInput.trim();
-    const initials = (profile?.name || session?.name || "M").split(" ").map(n => n[0]).join("").slice(0,2).toUpperCase();
-    const row = {
-      post_id:       postId,
-      user_id:       currentUserId || null,
-      user_name:     profile?.name || session?.name || "Member",
-      user_initials: initials,
-      is_coach:      isCoachSession,
-      content:       text,
-    };
+    const text = commentInput.trim();
+    if (!text || !currentUserId) return;
+    const name = profile?.name || session?.name || "Member";
     setCommentInput("");
-    // optimistic
-    const optimistic = { ...row, id: `tmp_${Date.now()}`, created_at: new Date().toISOString() };
-    setComments(prev => ({ ...prev, [postId]: [...(prev[postId] || []), optimistic] }));
-    // update comment count optimistically
-    setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: p.comments + 1 } : p));
-
     try {
-      const { data: inserted } = await supabase.from("squad_comments").insert(row).select().maybeSingle();
-      if (inserted) {
-        setComments(prev => ({
-          ...prev,
-          [postId]: (prev[postId] || []).map(c => c.id === optimistic.id ? inserted : c),
-        }));
-        await supabase.from("squad_feed").update({ comments: (feedPosts.find(p=>p.id===postId)?.comments||0)+1 }).eq("id", postId);
-      }
-    } catch (_) {}
+      const saved = await addSquadComment({ postId, userId: currentUserId, name, initials: getInitials(name), content: text });
+      setComments(prev => ({ ...prev, [postId]: [...(prev[postId] || []), saved] }));
+      setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: p.comments + 1 } : p));
+    } catch (_) {
+      setCommentInput(text);
+      Alert.alert("Comment not posted", "Check your connection and try again.");
+    }
   }
 
-  // ── pin / delete / edit ───────────────────────────────────────────────────────
-  async function pinPost(postId, pinned) {
-    setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, isPinned: !pinned } : p));
-    await supabase.from("squad_feed").update({ is_pinned: !pinned }).eq("id", postId);
-  }
-
-  async function deletePost(postId, isCoachAction = false) {
-    setFeedPosts(prev => prev.filter(p => p.id !== postId));
+  // ── delete / edit ─────────────────────────────────────────────────────────────
+  async function deletePost(postId) {
     try {
-      await supabase.from("squad_feed").delete().eq("id", postId);
-    } catch (_) {}
+      await deleteSquadPost(postId);
+      setFeedPosts(prev => prev.filter(p => p.id !== postId));
+    } catch (_) { Alert.alert("Post not removed", "Check your connection and try again."); }
   }
 
   async function saveEditPost() {
     if (!editingPost || !editText.trim()) return;
     const { id } = editingPost;
     const content = editText.trim();
-    setFeedPosts(prev => prev.map(p => p.id === id ? { ...p, content, edited: true } : p));
-    setEditingPost(null);
-    setEditText("");
     try {
-      await supabase.from("squad_feed")
-        .update({ content, edited: true, edited_at: new Date().toISOString() })
-        .eq("id", id);
-    } catch (_) {}
+      await editSquadPost(id, content);
+      setFeedPosts(prev => prev.map(p => p.id === id ? { ...p, content, edited: true } : p));
+      setEditingPost(null);
+      setEditText("");
+    } catch (_) { Alert.alert("Changes not saved", "Check your connection and try again."); }
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────────
@@ -543,11 +453,6 @@ export function CommunityScreen({ navigation }) {
     }
   }
 
-  // My rank on leaderboard (mock: append current user if points available)
-  const myPoints = userPoints || 0;
-  const myRank   = MOCK_LEADERBOARD.filter(u => u.points > myPoints).length + 1;
-  const aheadOf  = MOCK_LEADERBOARD.find(u => u.rank === myRank - 1);
-
   const CHALLENGE_TYPE_ICONS = { nutrition:"🥗", workout:"🏃", water:"💧", weight_loss:"⚖️", sleep:"😴" };
 
   // ── CHALLENGES TAB ──
@@ -574,7 +479,7 @@ export function CommunityScreen({ navigation }) {
                   <Text style={{ fontSize: 24, marginRight: 10 }}>{ch.emoji}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 14 }} numberOfLines={2}>{ch.title}</Text>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 11 }}>👥 {ch.participants} participants · ⏰ {ch.durationDays}d</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 11 }}>👥 {leaderboard.board?.challengeCounts[ch.id] || 0} joined · ⏰ {ch.durationDays}d</Text>
                   </View>
                 </View>
                 {joined && (
@@ -619,12 +524,13 @@ export function CommunityScreen({ navigation }) {
 
   // ── LEADERBOARD TAB ──
   function LeaderboardTab() {
-    const top3  = MOCK_LEADERBOARD.slice(0, 3);
-    const rest  = MOCK_LEADERBOARD.slice(3);
-    const podiumColors = [
-      { bg: appearance.color("rgba(245,158,11,0.12)","backgroundColor"), border: "#F59E0B", medal: "🥇", label: "1st" },
-      { bg: appearance.color("#FFF0E8","backgroundColor"), border: "#9CA3AF", medal: "🥈", label: "2nd" },
-      { bg: appearance.color("rgba(180,83,9,0.12)","backgroundColor"), border: "#B45309", medal: "🥉", label: "3rd" },
+    const { board } = leaderboard;
+    const me = board?.me;
+    const next = me && board.members.filter(m => m.points > me.points).pop();
+    const stats = [
+      { v: board?.stats.active_members, l: "Active Members" },
+      { v: board?.stats.total_points,   l: "Total Points" },
+      { v: board?.stats.workouts,       l: "Workouts Logged" },
     ];
     return (
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -632,10 +538,10 @@ export function CommunityScreen({ navigation }) {
 
         {/* Stats row */}
         <Row style={{ gap: 8, marginBottom: 20 }}>
-          {[{ v: "47", l: "Active Members" }, { v: "12,840", l: "Total Points" }, { v: "284", l: "Challenges Done" }].map(s => (
+          {stats.map(s => (
             <View key={s.l} style={{ flex: 1, backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 12,
               alignItems: "center", borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-              <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 18 }}>{s.v}</Text>
+              <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 18 }}>{s.v === undefined ? "–" : Number(s.v).toLocaleString()}</Text>
               <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, textAlign: "center", marginTop: 2 }}>{s.l}</Text>
             </View>
           ))}
@@ -654,76 +560,28 @@ export function CommunityScreen({ navigation }) {
           ))}
         </Row>
 
-        {/* Top 3 podium */}
-        <View style={{ marginBottom: 20 }}>
-          {/* 1st place */}
-          <View style={{ alignItems: "center", marginBottom: 8 }}>
-            <Text style={{ fontSize: 28 }}>🥇</Text>
-            <View style={{ backgroundColor: podiumColors[0].bg, borderRadius: 16, padding: 16,
-              borderWidth: 2, borderColor: podiumColors[0].border, alignItems: "center", width: "70%" }}>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: top3[0].color,
-                alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
-                <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 16 }}>{top3[0].initials}</Text>
-              </View>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 15 }}>{top3[0].name}</Text>
-              <Text style={{ color: podiumColors[0].border, fontWeight: "700", fontSize: 14 }}>{top3[0].points.toLocaleString()} pts</Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>🔥 {top3[0].streak}d streak</Text>
-            </View>
-          </View>
-          {/* 2nd + 3rd */}
-          <Row style={{ gap: 10, justifyContent: "center" }}>
-            {[1, 2].map(i => (
-              <View key={i} style={{ alignItems: "center" }}>
-                <Text style={{ fontSize: 24 }}>{podiumColors[i].medal}</Text>
-                <View style={{ backgroundColor: podiumColors[i].bg, borderRadius: 14, padding: 12,
-                  borderWidth: 1.5, borderColor: podiumColors[i].border, alignItems: "center", width: 130 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: top3[i].color,
-                    alignItems: "center", justifyContent: "center", marginBottom: 4 }}>
-                    <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 14 }}>{top3[i].initials}</Text>
-                  </View>
-                  <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 13 }}>{top3[i].name}</Text>
-                  <Text style={{ color: podiumColors[i].border, fontWeight: "700", fontSize: 13 }}>{top3[i].points.toLocaleString()} pts</Text>
-                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 11 }}>🔥 {top3[i].streak}d</Text>
-                </View>
-              </View>
-            ))}
-          </Row>
-        </View>
-
-        {/* Rank 4-10 */}
-        {rest.map(u => (
-          <View key={u.rank} style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 14, padding: 14, marginBottom: 8,
-            borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor"), flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ color: appearance.color("#777278","color"), fontWeight: "700", fontSize: 16, width: 28 }}>#{u.rank}</Text>
-            <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: u.color,
-              alignItems: "center", justifyContent: "center", marginRight: 12 }}>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 13 }}>{u.initials}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 14 }}>{u.name}</Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{u.plan} · 🔥 {u.streak}d streak</Text>
-            </View>
-            <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 14 }}>{u.points.toLocaleString()}</Text>
-          </View>
-        ))}
+        <LeaderboardList state={leaderboard} myId={currentUserId} />
 
         {/* My position */}
-        <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderRadius: 16, padding: 16, marginTop: 8,
-          borderWidth: 1.5, borderColor: appearance.color("rgba(255,107,53,0.35)","borderColor") }}>
-          <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 12, marginBottom: 6 }}>YOUR POSITION</Text>
-          <Row style={{ justifyContent: "space-between" }}>
-            <Row>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 16 }}>#{myRank}</Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 14, marginLeft: 8 }}>You · {myPoints.toLocaleString()} pts</Text>
-            </Row>
-            <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 15 }}>{myPoints.toLocaleString()}</Text>
-          </Row>
-          {aheadOf && (
-            <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 6 }}>
-              {aheadOf.points - myPoints} points behind #{aheadOf.rank} — keep going! 💪
-            </Text>
-          )}
-        </View>
+        {me && (
+          <View style={{ backgroundColor: appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderRadius: 16, padding: 16, marginTop: 8,
+            borderWidth: 1.5, borderColor: appearance.color("rgba(255,107,53,0.35)","borderColor") }}>
+            <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 12, marginBottom: 6 }}>YOUR POSITION</Text>
+            <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 16 }}>#{me.rank} · {Number(me.points).toLocaleString()} pts</Text>
+            {next && (
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 6 }}>
+                {next.points - me.points} points behind #{next.rank} — keep going! 💪
+              </Text>
+            )}
+          </View>
+        )}
+
+        <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 14, lineHeight: 18 }}>
+          Squad points come from what you log: 10 per meal (up to 4 a day), 50 per workout of 5 minutes or more (up to 2 a day), 20 for 2 L of water, 15 for sleep, 25 for a Squad post and 100 for every 7 days in a row. They are separate from your badge points.
+        </Text>
+        <TouchableOpacity onPress={leaderboard.reload} style={{ paddingVertical: 12 }}>
+          <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "700", textAlign: "center" }}>Refresh</Text>
+        </TouchableOpacity>
       </ScrollView>
     );
   }
@@ -762,7 +620,7 @@ export function CommunityScreen({ navigation }) {
         "Remove this post for violating community standards?",
         [
           { text: "Cancel", style: "cancel" },
-          { text: "Remove Post", style: "destructive", onPress: () => deletePost(post.id, true) },
+          { text: "Remove Post", style: "destructive", onPress: () => deletePost(post.id) },
         ]
       );
     }
@@ -945,6 +803,7 @@ export function CommunityScreen({ navigation }) {
         <ChallengeProgressScreen
           challenge={viewingChallenge.challenge}
           progress={viewingChallenge.progress}
+          joinedCount={leaderboard.board?.challengeCounts[viewingChallenge.challenge.id]}
           onBack={() => setViewingChallenge(null)}
         />
       </SafeAreaView>
@@ -1122,7 +981,7 @@ export function CommunityScreen({ navigation }) {
                         </View>
                       )}
                       <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginLeft: "auto" }}>
-                        {timeAgo(c.created_at)}
+                        {timeAgo(squadTime(c.created_at))}
                       </Text>
                     </View>
                     <Text style={{ color: c.is_coach ? appearance.color("rgba(255,200,150,0.9)","color") : appearance.color("#777278","color"), fontSize: 13, lineHeight: 18 }}>

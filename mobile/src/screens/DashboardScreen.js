@@ -15,7 +15,7 @@ import { getAllWorkoutSessions } from "../utils/workoutProgress";
 import { Card, PrimaryBtn, Row, Spacer, CalRing, MacroBar, WaterWidget, AddFoodModal } from "../components/shared";
 import { FOODS, COUNTRY_FLAGS } from "../data/foods";
 import { EXERCISES } from "../data/exercises";
-import { MOCK_LEADERBOARD } from "../data/community";
+import { loadLeaderboard } from "../services/squad";
 
 // White text needs a deeper orange than the brand accent to pass WCAG AA.
 const BANNER_ORANGE = "#B93A0B";
@@ -29,6 +29,17 @@ export function DashboardScreen({ navigation }) {
   const [addMeal,          setAddMeal]          = useState(null);
   const [showWeeklyBanner, setShowWeeklyBanner] = useState(false);
   const [weeklyBurned,     setWeeklyBurned]     = useState(0);
+  const [squadRank,        setSquadRank]        = useState(null);
+
+  useEffect(() => {
+    let disposed = false;
+    const load = () => loadLeaderboard("week")
+      .then(board => { if (!disposed) setSquadRank(board.me?.rank || null); })
+      .catch(() => { /* Offline: keep the last known rank. */ });
+    load();
+    const unsubscribe = navigation?.addListener?.("focus", load);
+    return () => { disposed = true; unsubscribe?.(); };
+  }, [navigation, storageClientId]);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const targets = calcTargets(profile);
@@ -398,9 +409,9 @@ export function DashboardScreen({ navigation }) {
             </View>
             <View style={{ flex: 1, alignItems: "center", backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12, padding: 10 }}>
               <Text style={{ color: appearance.color("#F59E0B","color"), fontWeight: "800", fontSize: 20 }}>
-                {MOCK_LEADERBOARD.findIndex(e => e.isUser) >= 0 ? `#${MOCK_LEADERBOARD.findIndex(e => e.isUser) + 1}` : "--"}
+                {squadRank ? `#${squadRank}` : "--"}
               </Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginTop: 2 }}>This Week</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 10, marginTop: 2 }}>Rank This Week</Text>
             </View>
           </Row>
         </TouchableOpacity>

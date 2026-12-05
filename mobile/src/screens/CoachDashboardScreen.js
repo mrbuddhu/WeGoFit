@@ -18,6 +18,7 @@ import { ROSE, ROSE_DIM, C, SH, SW, COACH_CREDENTIALS, PLAN_PRICE, planMRR, form
 import { AuthCtx } from "../contexts/AuthContext";
 import { Card, PrimaryBtn, SecondaryBtn, Row, Spacer } from "../components/shared";
 import { supabase } from "../lib/supabase";
+import { loadSquadFeed, toggleSquadLike, setSquadPin, deleteSquadPost, loadSquadComments, addSquadComment } from "../services/squad";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // ─── COACH DASHBOARD ──────────────────────────────────────────────────────────
@@ -36,43 +37,18 @@ export function CoachSquadFeed() {
 
   const currentUserId = session?.userId || null;
 
-  function mapDbPost(row) {
-    const type = row.post_type || row.type || "thought";
-    const TYPE_EMOJIS = { thought:"💬", workout:"🏃", meal:"🍽️", challenge:"🏆", water:"💧" };
-    return {
-      id:           row.id,
-      userId:       row.user_id,
-      userName:     row.user_name || "Member",
-      userInitials: row.user_initials || "?",
-      isCoach:      row.is_coach || false,
-      isPinned:     row.is_pinned || false,
-      type,
-      emoji:        row.emoji || TYPE_EMOJIS[type] || "✨",
-      content:      row.content || "",
-      stats:        row.workout_data || null,
-      likes:        row.likes || 0,
-      likedBy:      row.liked_by || [],
-      comments:     row.comments || 0,
-      postedAt:     row.created_at,
-    };
-  }
-
   async function fetchFeed() {
     setFeedLoading(true);
-    const { data, error } = await supabase
-      .from("squad_feed")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (!error && data) {
-      const posts = data.map(mapDbPost);
+    try {
+      const posts = await loadSquadFeed();
       setFeedPosts(posts);
-      const today = new Date().toISOString().split("T")[0];
-      const todayPosts = posts.filter(p => p.postedAt && p.postedAt.startsWith(today));
+      const today = new Date().toDateString();
+      const todayPosts = posts.filter(p => p.postedAt && new Date(p.postedAt).toDateString() === today);
       setActivitySummary({
         postsToday: todayPosts.length,
         milestonesToday: todayPosts.filter(p => p.type === "challenge" || p.type === "streak").length,
       });
-    }
+    } catch (_) { /* The list already shown stays; the next refresh retries. */ }
     setFeedLoading(false);
   }
 
@@ -87,46 +63,42 @@ export function CoachSquadFeed() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
+  const failed = () => Alert.alert("Not saved", "Check your connection and try again.");
+
   async function toggleLike(post) {
-    const uid = currentUserId;
-    if (!uid) return;
-    const alreadyLiked = (post.likedBy || []).includes(uid);
-    const newLikedBy = alreadyLiked ? post.likedBy.filter(id => id !== uid) : [...(post.likedBy || []), uid];
-    const newLikes = newLikedBy.length;
-    setFeedPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes: newLikes, likedBy: newLikedBy } : p));
-    try {
-      await supabase.from("squad_feed").update({ likes: newLikes, liked_by: newLikedBy }).eq("id", post.id);
-    } catch (_) {}
+    if (!currentUserId) return;
+    try { await toggleSquadLike(post.id); await fetchFeed(); } catch (_) { failed(); }
   }
 
   async function pinPost(postId, pinned) {
-    setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, isPinned: !pinned } : p));
-    try { await supabase.from("squad_feed").update({ is_pinned: !pinned }).eq("id", postId); } catch (_) {}
+    try { await setSquadPin(postId, !pinned); await fetchFeed(); } catch (_) { failed(); }
   }
 
-  async function deletePost(postId) {
-    setFeedPosts(prev => prev.filter(p => p.id !== postId));
-    try { await supabase.from("squad_feed").update({ content: "[deleted]", emoji: "🗑️" }).eq("id", postId); } catch (_) {}
+  function deletePost(postId) {
+    Alert.alert("Remove post?", "This removes the post and its comments. It cannot be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: async () => {
+        try { await deleteSquadPost(postId); setFeedPosts(prev => prev.filter(p => p.id !== postId)); } catch (_) { failed(); }
+      } },
+    ]);
   }
 
   async function loadComments(postId) {
     try {
-      const { data } = await supabase.from("squad_comments").select("*").eq("post_id", postId).order("created_at");
-      if (data) setComments(prev => ({ ...prev, [postId]: data }));
-    } catch (_) {}
+      const rows = await loadSquadComments(postId);
+      setComments(prev => ({ ...prev, [postId]: rows }));
+    } catch (_) { Alert.alert("Comments not loaded", "Check your connection and try again."); }
   }
 
   async function submitComment(postId) {
     const text = commentInput.trim();
-    if (!text) return;
+    if (!text || !currentUserId) return;
     setCommentInput("");
-    const newComment = { id: Date.now().toString(), post_id: postId, user_name: "Coach TinaBarks", user_initials: "CT", is_coach: true, content: text, created_at: new Date().toISOString() };
-    setComments(prev => ({ ...prev, [postId]: [...(prev[postId] || []), newComment] }));
-    setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: (p.comments || 0) + 1 } : p));
     try {
-      await supabase.from("squad_comments").insert({ post_id: postId, user_id: currentUserId, user_name: "Coach TinaBarks", user_initials: "CT", is_coach: true, content: text });
-      await supabase.from("squad_feed").update({ comments: (feedPosts.find(p => p.id === postId)?.comments || 0) + 1 }).eq("id", postId);
-    } catch (_) {}
+      const saved = await addSquadComment({ postId, userId: currentUserId, name: "Coach TinaBarks", initials: "CT", content: text });
+      setComments(prev => ({ ...prev, [postId]: [...(prev[postId] || []), saved] }));
+      setFeedPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: (p.comments || 0) + 1 } : p));
+    } catch (_) { setCommentInput(text); failed(); }
   }
 
   const FILTERS = [

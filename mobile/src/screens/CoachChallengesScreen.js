@@ -6,9 +6,9 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { StatusBar } from "expo-status-bar"
 import S from "../lib/styles"
 import { ROSE, C, SH, COACH_CREDENTIALS } from "../lib/constants"
-import { PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS, MOCK_LEADERBOARD } from "../data/community"
+import { PRESET_CHALLENGES, CHALLENGE_TYPE_COLORS } from "../data/community"
 import { Card, Row, Spacer } from "../components/shared"
-import { supabase } from "../lib/supabase"
+import { useLeaderboard, LeaderboardList } from "../components/leaderboard"
 
 // ─── COACH CHALLENGES SCREEN ──────────────────────────────────────────────────
 export function ParticipantsModal({ challenge, onClose }) {
@@ -103,6 +103,7 @@ export function CoachChallenges() {
   const [duration,        setDuration]        = useState("7");
   const [prize,           setPrize]           = useState("");
   const [viewChallenge,   setViewChallenge]   = useState(null);
+  const leaderboard = useLeaderboard("week");
 
   async function handleCreate() {
     if (!title.trim()) return;
@@ -133,7 +134,7 @@ export function CoachChallenges() {
               </View>
             </Row>
             <Row style={{ gap: 16 }}>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>👥 {ch.participants} joined</Text>
+              <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>👥 {leaderboard.board?.challengeCounts[ch.id] || 0} joined</Text>
               <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>⏰ {ch.durationDays}d duration</Text>
             </Row>
             <Row style={{ gap: 8, marginTop: 10 }}>
@@ -184,28 +185,13 @@ export function CoachChallenges() {
         )}
 
         {/* Leaderboard view */}
-        <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 16, marginTop: 20, marginBottom: 12 }}>Client Leaderboard</Text>
-        {MOCK_LEADERBOARD.map(u => (
-          <View key={u.rank} style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 12, padding: 12, marginBottom: 8,
-            flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: appearance.color("#EDE7E3","borderColor") }}>
-            <Text style={{ color: appearance.color("#777278","color"), fontWeight: "700", width: 24, fontSize: 14 }}>#{u.rank}</Text>
-            <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: u.color,
-              alignItems: "center", justifyContent: "center", marginRight: 10 }}>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 12 }}>{u.initials}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 13 }}>{u.name}</Text>
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 11 }}>🔥 {u.streak}d streak</Text>
-            </View>
-            <View>
-              <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 14 }}>{u.points.toLocaleString()}</Text>
-              <TouchableOpacity onPress={() => Alert.alert("Message not sent", "Coach message delivery is not connected to a verified backend yet. No message was sent.")}
-                style={{ backgroundColor: appearance.color("rgba(255,107,53,0.08)","backgroundColor"), borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 }}>
-                <Text style={{ color: appearance.colors.accentText, fontSize: 10, fontWeight: "600" }}>Send Motivation</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
+        <Row style={{ justifyContent: "space-between", marginTop: 20, marginBottom: 12 }}>
+          <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 16 }}>Client Leaderboard · This Week</Text>
+          <TouchableOpacity onPress={leaderboard.reload}>
+            <Text style={{ color: appearance.colors.accentText, fontSize: 13, fontWeight: "700" }}>Refresh</Text>
+          </TouchableOpacity>
+        </Row>
+        <LeaderboardList state={leaderboard} />
       </ScrollView>
     </SafeAreaView>
   );

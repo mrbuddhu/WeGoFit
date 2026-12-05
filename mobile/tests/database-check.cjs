@@ -155,13 +155,68 @@ const COACH = '00000000-0000-4000-8000-00000000000c';
     assert.equal((await award(COACH)).status, 'already_awarded');
   });
 
+  await test('squad: members cannot fake the coach badge, pins or counters', async () => {
+    await as(A, () => db.exec(`insert into public.squad_feed (user_id,user_name,content,post_type,likes,is_pinned,is_coach) values ('${A}','Coach TinaBarks','hello','thought',99,true,true)`));
+    const post = await one('select * from public.squad_feed');
+    assert.deepEqual([post.user_name, post.likes, post.is_pinned, post.is_coach], ['Amina K', 0, false, false]);
+    await assert.rejects(as(A, () => db.exec(`insert into public.squad_feed (user_id,content) values ('${B}','as someone else')`)), /row-level/);
+    await as(A, () => db.exec(`update public.squad_feed set is_pinned=true, likes=50, content='edited'`));
+    await as(B, () => db.exec(`update public.squad_feed set content='defaced'`));
+    await as(B, () => db.exec('delete from public.squad_feed'));
+    const after = await one('select content, likes, is_pinned from public.squad_feed');
+    assert.deepEqual([after.content, after.likes, after.is_pinned], ['edited', 0, false]);
+  });
+
+  await test('squad: only the coach pins, and cannot rewrite a member post', async () => {
+    await as(COACH, () => db.exec(`update public.squad_feed set is_pinned=true, content='rewritten'`));
+    const post = await one('select content, is_pinned from public.squad_feed');
+    assert.deepEqual([post.content, post.is_pinned], ['edited', true]);
+  });
+
+  await test('squad: likes toggle once per member and comments are counted', async () => {
+    const id = (await one('select id from public.squad_feed')).id;
+    const like = () => as(B, async () => (await one(`select public.toggle_squad_like('${id}') as r`)).r);
+    assert.deepEqual(await like(), { likes: 1, liked: true });
+    assert.deepEqual(await like(), { likes: 0, liked: false });
+    await as(B, () => db.exec(`insert into public.squad_comments (post_id,user_id,user_name,content,is_coach) values ('${id}','${B}','Coach','nice',true)`));
+    await as(COACH, () => db.exec(`insert into public.squad_comments (post_id,user_id,user_name,content) values ('${id}','${COACH}','Coach TinaBarks','great')`));
+    const list = await rows('select user_name, is_coach from public.squad_comments order by created_at');
+    assert.deepEqual(list.map(c => [c.user_name, c.is_coach]), [['Brian', false], ['Coach TinaBarks', true]]);
+    assert.equal((await one('select comments from public.squad_feed')).comments, 2);
+    await as(A, () => db.exec('delete from public.squad_comments'));
+    assert.equal((await rows('select * from public.squad_comments')).length, 2);
+    await as(B, () => db.exec(`delete from public.squad_comments where user_id='${B}'`));
+    assert.equal((await one('select comments from public.squad_feed')).comments, 1);
+    await assert.rejects(as(B, () => db.exec(`insert into public.squad_comments (post_id,user_id,content) values ('${id}','${B}','   ')`)), /check/);
+  });
+
+  await test('leaderboard counts logged records with daily caps and shows no staff or emails', async () => {
+    const today = "(now() at time zone 'Africa/Kampala')::date";
+    await db.exec(`delete from public.food_logs; delete from public.exercise_logs; delete from public.squad_feed;
+      insert into public.food_logs (user_id,date,meal) select '${B}', ${today} - g, 'lunch' from generate_series(0,6) g;
+      insert into public.food_logs (user_id,date,meal) values ('${B}',${today},'lunch'), ('${B}',${today},'dinner'), ('${B}',${today}+5,'lunch');
+      insert into public.exercise_logs (user_id,date,duration_min) select '${A}', ${today}, 30 from generate_series(1,5);
+      insert into public.exercise_logs (user_id,date,duration_min) values ('${A}',${today},1), ('${COACH}',${today},30);
+      insert into public.water_logs (user_id,date,litres) values ('${A}',${today},2.5);
+      insert into public.challenge_progress (user_id,challenge_id) values ('${A}','ch001'), ('${B}','ch001');`);
+    const board = await as(A, async () => (await one("select public.squad_leaderboard('all') as b")).b);
+    // Brian: 7 lunches + 1 dinner = 80, plus 100 for 7 days in a row. Amina: 2 workouts + water.
+    assert.deepEqual(board.members.map(m => [m.name, m.points, m.rank, m.streak]), [['Brian', 180, 1, 7], ['Amina K.', 120, 2, 1]]);
+    assert.deepEqual(board.me, { points: 120, streak: 1, rank: 2 });
+    assert.deepEqual(board.stats, { active_members: 2, total_points: 300, workouts: 6 });
+    assert.deepEqual(board.challenge_counts, { ch001: 2 });
+    assert.ok(!JSON.stringify(board).includes('@'));
+    for (const period of ['week', 'month']) await as(A, () => db.query(`select public.squad_leaderboard('${period}')`));
+    await assert.rejects(as(A, () => db.query("select public.squad_leaderboard('year')")), /Unknown period/);
+  });
+
   await test('deleting the auth user removes their rows only', async () => {
     await db.exec(`delete from auth.users where id='${A}'`);
-    for (const t of ['profiles', 'messages', 'weight_logs', 'trials', 'push_tokens']) {
+    for (const t of ['profiles', 'messages', 'weight_logs', 'trials', 'push_tokens', 'squad_comments']) {
       const column = t === 'profiles' ? 'id' : 'user_id';
       assert.equal((await rows(`select * from public.${t} where ${column}='${A}'`)).length, 0, t);
     }
-    assert.equal((await rows(`select * from public.food_logs where user_id='${B}'`)).length, 2);
+    assert.equal((await rows(`select * from public.food_logs where user_id='${B}'`)).length, 10);
   });
 
   console.log(checks + ' database checks passed on an in-memory copy of the deployed schema.');
