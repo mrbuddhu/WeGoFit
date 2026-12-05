@@ -39,7 +39,7 @@ async function syncFoodLog(food, userId) {
       p_carbs:     food.carbs    ?? food.c   ?? 0,
       p_fat:       food.fat      ?? food.f   ?? 0,
       p_quantity:  food.qty       || 1,
-      p_unit:      food.unit      || "g",
+      p_unit:      food.unit      || food.serving || "serving",
     });
     if (error) return { ok: false, error: error.message };
     return { ok: true };

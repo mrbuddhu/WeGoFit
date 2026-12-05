@@ -41,6 +41,8 @@ export function prepareExistingValue(key, value, uuid) {
   }
   return JSON.stringify(data);
 }
+// Whole minutes completed, so 4:36 does not count as 5. Anything recorded counts as at least 1.
+const wholeMinutes = seconds => seconds > 0 ? Math.max(1, Math.floor(seconds / 60)) : 0;
 export function snapshotRows(key, raw, userId) {
   if (raw === null) throw new Error("Whole-document deletion is not supported by the existing backend. Delete individual records instead.");
   const value = JSON.parse(raw), result = {};
@@ -53,8 +55,8 @@ export function snapshotRows(key, raw, userId) {
   if (key.startsWith(`gf_log_${userId}_`)) {
     const day = date(key.slice(`gf_log_${userId}_`.length));
     result.food_logs = Object.entries(value.meals || {}).flatMap(([meal,foods]) => foods.map(food => record(food,{date:day,meal,
-      food_name:food.name||food.foodName||"",calories:Math.round(number(food.calories??food.cal)),protein:number(food.protein??food.p),carbs:number(food.carbs??food.c),fat:number(food.fat??food.f),quantity:number(food.qty??food.quantity,1),unit:food.unit||"g"})));
-    result.exercise_logs = (value.exercise || []).map(ex => record(ex,{date:day,name:ex.name||"Workout",duration_min:Math.ceil(number(ex.duration_sec,number(ex.durationMin??ex.duration_min)*60)/60),calories_burned:Math.round(number(ex.caloriesBurned??ex.calories??ex.calories_burned)),distance_km:number(ex.distance_km),avg_speed:number(ex.avg_speed??ex.avgSpeed),max_speed:number(ex.max_speed??ex.maxSpeed),step_count:Math.round(number(ex.step_count??ex.steps)),integrity_score:Math.round(number(ex.integrity_score)),verified:false,source:ex.source||"APP"}));
+      food_name:food.name||food.foodName||"",calories:Math.round(number(food.calories??food.cal)),protein:number(food.protein??food.p),carbs:number(food.carbs??food.c),fat:number(food.fat??food.f),quantity:number(food.qty??food.quantity,1),unit:food.unit||food.serving||"serving"})));
+    result.exercise_logs = (value.exercise || []).map(ex => record(ex,{date:day,name:ex.name||"Workout",duration_min:wholeMinutes(number(ex.duration_sec,number(ex.durationMin??ex.duration_min)*60)),calories_burned:Math.round(number(ex.caloriesBurned??ex.calories??ex.calories_burned)),distance_km:number(ex.distance_km),avg_speed:number(ex.avg_speed??ex.avgSpeed),max_speed:number(ex.max_speed??ex.maxSpeed),step_count:Math.round(number(ex.stepCount??ex.step_count??ex.steps)),integrity_score:Math.round(number(ex.integrityScore??ex.integrity_score)),verified:false,source:ex.source||"APP"}));
     result.water_logs = [{ user_id:userId,date:day,litres:number(value.water_litres) }];
     return result;
   }

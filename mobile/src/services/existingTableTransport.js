@@ -122,12 +122,12 @@ export function createExistingTableTransport({ remote, storage, userId, hash }) 
       for(const row of data.food_logs.filter(item=>item.date===day)) {
         const previous=Object.values(local.meals||{}).flat().find(item=>item.id===row.id);
         if(!meals[row.meal])meals[row.meal]=[];
-        meals[row.meal].push({...previous,id:row.id,name:row.food_name,foodName:row.food_name,cal:row.calories,calories:row.calories,p:row.protein,protein:row.protein,c:row.carbs,carbs:row.carbs,f:row.fat,fat:row.fat,qty:row.quantity,unit:row.unit});
+        meals[row.meal].push({...previous,id:row.id,name:row.food_name,foodName:row.food_name,cal:row.calories,calories:row.calories,p:row.protein,protein:row.protein,c:row.carbs,carbs:row.carbs,f:row.fat,fat:row.fat,qty:row.quantity,unit:row.unit,serving:previous?.serving??(row.unit&&row.unit!=="g"?row.unit:undefined)});
       }
       const exercise=data.exercise_logs.filter(row=>row.date===day).map(row=>{
         const previous=(local.exercise||[]).find(item=>item.id===row.id);
         const preserved=previous && sameColumns(row,snapshotRows(key,JSON.stringify({...emptyLog(day),exercise:[previous]}),userId).exercise_logs[0]);
-        return {...previous,id:row.id,name:row.name,duration_sec:preserved && Number.isFinite(previous.duration_sec)?previous.duration_sec:row.duration_min*60,durationMin:row.duration_min,calories:row.calories_burned,caloriesBurned:row.calories_burned,calories_burned:row.calories_burned,distance_km:row.distance_km,avg_speed:row.avg_speed,max_speed:row.max_speed,steps:row.step_count,step_count:row.step_count,integrity_score:row.integrity_score,verified:row.verified,source:row.source};
+        return {...previous,id:row.id,name:row.name,duration_sec:preserved && Number.isFinite(previous.duration_sec)?previous.duration_sec:row.duration_min*60,durationMin:row.duration_min,calories:row.calories_burned,caloriesBurned:row.calories_burned,calories_burned:row.calories_burned,distance_km:row.distance_km,avg_speed:row.avg_speed,max_speed:row.max_speed,steps:row.step_count,step_count:row.step_count,stepCount:row.step_count,integrity_score:row.integrity_score,integrityScore:row.integrity_score,verified:row.verified,source:row.source};
       });
       const water=data.water_logs.filter(row=>row.date===day);if(water.length>1)throw new Error("Duplicate water records require review.");
       const sleeps=docs[prefix("gf_sleep_history")].filter(row=>row.date===day);
