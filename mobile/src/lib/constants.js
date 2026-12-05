@@ -16,13 +16,6 @@ const ROSE     = "#FF5A1F";
 const ROSE_DIM = "#FF5A1F";
 const LOGO_URI = require("../../assets/Enhanced_Logo.png");
 
-const VIP_ACCOUNTS = [];
-
-function isVIPAccount(email) {
-  if (!email) return false;
-  return VIP_ACCOUNTS.includes(email.toLowerCase().trim());
-}
-
 const COACH_CREDENTIALS = {
   id:       "coach_tinabarks",
   type:     "coach",
@@ -41,12 +34,6 @@ function planMRR(clients) {
   }, 0);
 }
 
-const PESAPAL_ORDER_URL =
-  (process.env.EXPO_PUBLIC_SUPABASE_URL || "") +
-  "/functions/v1/pesapal-order";
-const SUPABASE_ANON_KEY_FOR_EDGE =
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "";
-
 const PLAN_PRICES = {
   monthly: { USD: 9.99, UGX: 38000 },
   annual:  { USD: 79.99, UGX: 300000 },
@@ -60,6 +47,18 @@ const PLAN_DISPLAY = {
 
 const CURRENCY_SYMBOLS = { USD: "$", UGX: "UGX " };
 
+// The plan_prices table is the source of truth; the values above are the offline default.
+async function loadPlanPrices(client) {
+  try {
+    const { data, error } = await client.from("plan_prices").select("plan, currency, amount");
+    if (error || !data) return false;
+    for (const row of data) {
+      if (PLAN_PRICES[row.plan] && Number(row.amount) > 0) PLAN_PRICES[row.plan][row.currency] = Number(row.amount);
+    }
+    return true;
+  } catch (_offline) { return false; }
+}
+
 function formatPrice(plan, currency) {
   const price = PLAN_PRICES[plan]?.[currency] ?? 0;
   const symbol = CURRENCY_SYMBOLS[currency] ?? "";
@@ -68,8 +67,8 @@ function formatPrice(plan, currency) {
 
 export {
   SW, SH, C, ROSE, ROSE_DIM, LOGO_URI,
-  VIP_ACCOUNTS, isVIPAccount,
+  
   COACH_CREDENTIALS, PLAN_PRICE, planMRR,
-  PESAPAL_ORDER_URL, SUPABASE_ANON_KEY_FOR_EDGE,
-  PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice,
+  
+  PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice, loadPlanPrices,
 };

@@ -1,4 +1,5 @@
 import { C } from "../lib/constants";
+import { deleteAuthenticatedAccount } from "../services/accountDeletion";
 import React, { useState, useEffect, useRef, useMemo, useContext, createContext } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
@@ -162,14 +163,7 @@ function GoFitProvider({ children, clientId, clientEmail }) {
   async function deleteAccount() {
     const userId = clientId;
     if (!userId) throw new Error("Sign in before deleting your account.");
-    const { error } = await supabase.rpc("delete_user", {});
-    if (error) throw new Error("Account deletion was not confirmed: " + error.message);
-    try { await supabase.auth.signOut(); } catch (_e) {}
-    try {
-      const keys = await AsyncStorage.getAllKeys();
-      const goFitKeys = keys.filter(k => k.endsWith(pfx) || k.includes(pfx + "_"));
-      if (goFitKeys.length) await AsyncStorage.multiRemove(goFitKeys);
-    } catch (_e) {}
+    await deleteAuthenticatedAccount(userId);
     setProfile(null);
     setDayLog(emptyLog(todayKey()));
     setOnboarded(false);

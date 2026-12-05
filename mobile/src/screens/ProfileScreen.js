@@ -10,7 +10,7 @@ import React, { useState, useContext, useEffect, useRef } from "react"
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Switch, Alert, Modal, Platform, Linking, Image, ActivityIndicator, StyleSheet, TouchableWithoutFeedback, KeyboardAvoidingView } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import S from "../lib/styles"
-import { ROSE, C, SH, LOGO_URI, isVIPAccount, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
+import { ROSE, C, SH, LOGO_URI, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
 import { Ctx, PaywallCtx, useTheme } from "../contexts/AppContext"
 import { AuthCtx } from "../contexts/AuthContext"
 import { pwStrengthFull, EyeBtn } from "./SignInScreen"
@@ -309,8 +309,8 @@ function ProfileScreen({ navigation }) {
       const state = await reminderManager.setEnabled(session?.userId, value);
       setReminders(state.enabled);
       Alert.alert(value ? "Reminders Set" : "Reminders Off", value
-        ? "Daily reminders are scheduled for 8:00 AM, 12:30 PM, 6:00 PM and 9:00 PM. Delivery depends on your device notification settings."
-        : "Your daily reminders have been cancelled.");
+        ? "Meal reminders at 8:00 AM, 12:30 PM and 9:00 PM, water at 3:00 PM, workout at 6:00 PM, and a weigh-in every Monday at 7:30 AM."
+        : "Your reminders have been cancelled.");
     } catch (error) {
       Alert.alert("Reminder Error", error.message || "Could not change reminder settings.");
     } finally { reminderBusy.current = false; }
@@ -445,8 +445,8 @@ function ProfileScreen({ navigation }) {
                     try {
                       await deleteAccount();
                       await logout();
-                    } catch (_e) {
-                      Alert.alert("Error", "Could not delete account. Please contact support at support@wegofit.app");
+                    } catch (e) {
+                      Alert.alert("Account not deleted", e.message);
                     }
                   },
                 },
@@ -513,12 +513,13 @@ function ProfileScreen({ navigation }) {
     annual:  { label: "👑 ANNUAL",  bg: appearance.color("#B45309","backgroundColor"),  text: appearance.color("#FDE68A","color") },
     vip:     { label: "👑 VIP",     bg: appearance.color("#B45309","backgroundColor"),  text: appearance.color("#FDE68A","color") },
   };
-  const isVIP = isVIPAccount(session?.email || profile?.email);
 
   // Full subscription record for active subscriber card
   const [subRecord,      setSubRecord]      = useState(null);
   const [subRecordLoaded, setSubRecordLoaded] = useState(false);
   const [showManageSub,  setShowManageSub]  = useState(false);
+  // Access without a payment record is complimentary (coach, test account or override).
+  const isVIP = subRecordLoaded && paywallCtx.subStatus === "active" && !isActivePaidSubscription(subRecord);
   const pb = isVIP ? PLAN_BADGE.vip
     : paywallCtx.subStatus === "trial" ? { ...PLAN_BADGE.free, label: "FREE TRIAL" }
     : paywallCtx.subStatus === "active" && isActivePaidSubscription(subRecord)

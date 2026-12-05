@@ -1,13 +1,15 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef, useCallback } from "react";
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions, BackHandler } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
+import * as Notifications from "expo-notifications";
+import { registerForPush } from "../services/push";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import Svg, { Circle, Path } from "react-native-svg";
 import S from "../lib/styles";
-import { ROSE, C, SH, SW, LOGO_URI, isVIPAccount } from "../lib/constants";
+import { ROSE, C, SH, SW, LOGO_URI } from "../lib/constants";
 import { AuthCtx } from "../contexts/AuthContext";
 import { Ctx, PaywallCtx, GoFitProvider, useTheme } from "../contexts/AppContext";
 import { Card, Row, Spacer } from "../components/shared";
@@ -28,7 +30,8 @@ import { TrainScreen, TrainSubBar, NutritionScreen } from "../screens/TrainScree
 import { AuthScreen, PasswordRecoveryScreen } from "../screens/SignInScreen";
 import { CoachDashboard } from "../screens/CoachDashboardScreen";
 import { CoachChallenges } from "../screens/CoachChallengesScreen";
-import { SubscriptionScreen, useSubscriptionStatus } from "../screens/SubscriptionScreen";
+import { SubscriptionScreen } from "../screens/SubscriptionScreen";
+import { useEntitlement } from "../services/entitlement";
 import { OnboardingScreen } from "../screens/OnboardingScreen";
 import {
   PreAuthCoachWelcomeScreen,
@@ -40,37 +43,7 @@ import {
 } from "../screens/PreAuthScreens";
 
 const Tab = createBottomTabNavigator();
-
-// ─── TRIAL HELPERS ───────────────────────────────────────────────────────────
-function trialKey(userId)        { return `gf_trial_start_${userId}`; }
-function trialStatusKey(userId)  { return `gf_trial_status_${userId}`; }
-
-async function getTrialDaysElapsed(userId) {
-  try {
-    // Primary: AsyncStorage (fast local cache)
-    const raw = await AsyncStorage.getItem(trialKey(userId));
-    if (raw) {
-      const start = parseInt(raw, 10);
-      if (!isNaN(start)) return Math.floor((Date.now() - start) / (1000 * 60 * 60 * 24));
-    }
-    // Fallback: Supabase (survives device change / data clear)
-    const { data } = await supabase
-      .from("subscriptions")
-      .select("start_date")
-      .eq("user_id", userId)
-      .eq("plan", "trial")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (data?.start_date) {
-      const start = new Date(data.start_date).getTime();
-      // Repopulate local cache so subsequent reads are fast
-      await AsyncStorage.setItem(trialKey(userId), String(start)).catch(() => {});
-      return Math.floor((Date.now() - start) / (1000 * 60 * 60 * 24));
-    }
-    return null;
-  } catch (_e) { return null; }
-}
+const navigationRef = createNavigationContainerRef();
 
 // ─── TAB ICON ────────────────────────────────────────────────────────────────
 function TabIcon({ name, color, size = 22 }) {
@@ -373,6 +346,7 @@ function GoFitRoot() {
       return (
         <PreAuthCoachWelcomeScreen
           onNext={() => setPreAuthStep("goal")}
+          onBack={returnToLogin}
         />
       );
     }
@@ -540,7 +514,7 @@ function ClientApp() {
   const { isDark, theme } = useTheme();
   const { session } = useContext(AuthCtx);
   const insets = useSafeAreaInsets();
-  const { subStatus, trialDays, trialStats, activate } = useSubscriptionStatus(session?.userId, session?.email);
+  const { subStatus, trialDays, trialStats, recheck } = useEntitlement(session?.userId);
   useEffect(() => { setEntitlement(subStatus); }, [subStatus, setEntitlement]);
   const [showPaywall, setShowPaywall] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -556,6 +530,20 @@ function ClientApp() {
   const incrementCoachUnread = useCallback(() => {
     setUnreadCoachMessages(prev => prev + 1);
     setLastCoachMessageTime(new Date().toISOString());
+  }, []);
+
+  // Ask for notification permission once the member is set up, and open the chat
+  // when they tap a coach message.
+  useEffect(() => {
+    if (onboarded !== true || !session?.userId) return;
+    registerForPush();
+  }, [onboarded, session?.userId]);
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+      const screen = response.notification.request.content.data?.screen;
+      if (screen === "Coach" && navigationRef.isReady()) navigationRef.navigate("Coach");
+    });
+    return () => subscription.remove();
   }, []);
 
   const daysLeft = Math.max(0, 7 - trialDays);
@@ -611,8 +599,8 @@ function ClientApp() {
         isOnTrial={subStatus === "trial"}
         trialStats={trialStats}
         onBack={canGoBack ? () => setShowPaywall(false) : undefined}
-        onSubscribed={(mode) => {
-          activate(mode);
+        onSubscribed={async () => {
+          await recheck();
           setShowPaywall(false);
         }}
       />
@@ -652,6 +640,7 @@ function ClientApp() {
           </TouchableOpacity>
         )}
         <NavigationContainer
+          ref={navigationRef}
           onStateChange={(state) => {
             // Pull the active tab name from the navigator state
             const route = state?.routes?.[state.index];

@@ -3,7 +3,8 @@ import React, { useState, useEffect, useCallback, useContext, createContext } fr
 import { Linking, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../lib/supabase";
-import { COACH_CREDENTIALS } from "../lib/constants";
+import { userTypeFor } from "../services/roles";
+import { unregisterPush } from "../services/push";
 import { getAuthErrorMessage } from "../services/sync";
 
 const AuthCtx = createContext(null);
@@ -60,23 +61,15 @@ function AuthProvider({ children }) {
         if (cloudSession?.user) {
           const userId    = cloudSession.user.id;
           const userEmail = cloudSession.user.email;
-          const isCoach   = ["coach", "admin"].includes(cloudSession.user.app_metadata?.role);
-
-          if (isCoach) {
-            const s = { userId, userType: "coach", name: COACH_CREDENTIALS.name, email: COACH_CREDENTIALS.email, loginTime: new Date().toISOString() };
-            await AsyncStorage.setItem("gofit_session", JSON.stringify(s));
-            setSession(s);
-            setAuthLoading(false);
-            return;
-          }
 
           const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
           const name = profile?.name || userEmail.split("@")[0];
+          const userType = await userTypeFor(userId, profile);
           if (profile?.onboarded) {
             await AsyncStorage.setItem(`gf_onboarded_${userId}`, "true");
             await AsyncStorage.setItem("onboardingComplete", "true");
           }
-          const s = { userId, userType: "client", name, email: userEmail, loginTime: new Date().toISOString() };
+          const s = { userId, userType, name, email: userEmail, loginTime: new Date().toISOString() };
           await AsyncStorage.setItem("gofit_session", JSON.stringify(s));
           setSession(s);
           setAuthLoading(false);
@@ -155,7 +148,7 @@ function AuthProvider({ children }) {
         await AsyncStorage.setItem("onboardingComplete", "true");
       }
 
-      const type = ["coach", "admin"].includes(data.user?.app_metadata?.role) ? "coach" : "client";
+      const type = await userTypeFor(userId, profile);
       const s = { userId, userType: type, name, email: userEmail, loginTime: new Date().toISOString() };
       await AsyncStorage.setItem("gofit_session", JSON.stringify(s));
       await AsyncStorage.setItem("userLoggedIn", "true");
@@ -265,6 +258,7 @@ function AuthProvider({ children }) {
   async function logout() {
     try { if (session?.userId) await reminderManager.disable(session.userId); }
     catch (_e) { Alert.alert("Reminder cleanup incomplete", "Sign-out will continue. Turn off WeGoFit notifications in phone settings if reminders continue. The app will retry cleanup before enabling another account's reminders."); }
+    await unregisterPush();
     try { await supabase.auth.signOut(); } catch (_e) {}
     try {
       await AsyncStorage.multiRemove(["gofit_session", "userLoggedIn", "userId", "onboardingComplete", "gofit_pending_onboarding"]);
