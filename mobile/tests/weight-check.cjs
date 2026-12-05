@@ -1,0 +1,15 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path');
+const read = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8').replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '');
+const api = vm.runInNewContext('const LB_PER_KG = 2.2046226218;\n' + read('utils/weight.js') + ';({parseWeight,toUnit,weightSummary})');
+assert.equal(api.parseWeight('70,5', 'metric'), 70.5);
+assert.equal(api.parseWeight('154.32', 'imperial'), 70);
+for (const bad of ['', 'abc', '0', '-4', '5', '900']) assert.equal(api.parseWeight(bad, 'metric'), null, bad);
+assert.equal(api.toUnit(70, 'imperial'), 154.3);
+const profile = { start_weight_kg: 80, weight_kg: 76, goal_weight_kg: 70 };
+const s = api.weightSummary(profile, [{ date: '2026-12-08', weight_kg: 76 }, { date: '2026-12-01', weight_kg: 78 }]);
+assert.deepEqual([s.start, s.current, s.change, s.currentDate], [80, 76, -4, '2026-12-08']);
+assert.equal(s.progress, 0.4);
+assert.deepEqual(Array.from(s.logs, l => l.date), ['2026-12-01', '2026-12-08']);
+assert.equal(api.weightSummary({ start_weight_kg: 60, goal_weight_kg: 65 }, [{ date: '2026-12-01', weight_kg: 58 }]).progress, 0);
+assert.equal(api.weightSummary(null, []).start, null);
+console.log('12 weight tracker checks passed.');

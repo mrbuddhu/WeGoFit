@@ -172,7 +172,7 @@ function GoFitProvider({ children, clientId, clientEmail }) {
   async function completeOnboarding(p) {
     // The durable journal is the only write path; do not race legacy RPC/REST
     // writes against queued profile changes or report unacknowledged success.
-    const result = await saveProfile({ ...p, onboarded: true, email: p?.email || clientEmail || "" });
+    const result = await saveProfile({ ...p, start_weight_kg: p?.start_weight_kg ?? p?.weight_kg, onboarded: true, email: p?.email || clientEmail || "" });
     await commitLocal([[KEY_ONBOARD, "true"]]);
     setOnboarded(true);
     return result;
@@ -234,6 +234,9 @@ function GoFitProvider({ children, clientId, clientEmail }) {
       await commitLocal([[KEY_WEIGHTS, JSON.stringify(updated)]]);
       setWeights(updated);
     });
+    // The latest log is also the profile's current weight; the start weight never moves.
+    const current = parseCache(await AsyncStorage.getItem(KEY_PROFILE), profile);
+    if (current) await saveProfile({ ...current, start_weight_kg: current.start_weight_kg ?? current.weight_kg, weight_kg: kg });
     return { status: "pending" };
   }
   async function saveChat(msgs) {

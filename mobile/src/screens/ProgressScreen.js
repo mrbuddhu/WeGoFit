@@ -9,6 +9,8 @@ import S from "../lib/styles";
 import { ROSE, C, SH, SW } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { Card, Row, Spacer } from "../components/shared";
+import { WeightCard } from "../components/WeightCard";
+import { useBackHandler } from "../utils/useBackHandler";
 import { getAllWorkoutSessions, filterSessionsByRange, getFavouriteType, calcStreak, calcPersonalBests, calcTrend, getWorkoutTypeColor, getWorkoutEmoji, groupByMonth } from "../utils/workoutProgress";
 import { calcTargets, todayKey } from "../utils/calculations";
 import { supabase } from "../lib/supabase";
@@ -1187,6 +1189,7 @@ export function WorkoutProgressScreen() {
     return () => { cancelled = true; };
   }, [range, userId]);
 
+  useBackHandler(() => setDetailSession(null), !!detailSession);
   const trend = calcTrend(sessions);
 
   if (detailSession) {
@@ -1200,14 +1203,15 @@ export function WorkoutProgressScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-      showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <Text style={{ fontSize: 22, fontWeight: "800", color: theme.text, marginBottom: 4 }}>
         My Training Progress 📊
       </Text>
       <Text style={{ fontSize: 13, color: theme.textSub, marginBottom: 16 }}>
         Your fitness journey at a glance
       </Text>
+
+      <WeightCard />
 
       <RangeSelector range={range} onChange={setRange} theme={theme} />
 

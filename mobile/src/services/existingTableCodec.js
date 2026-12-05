@@ -16,7 +16,7 @@ export function profileColumns(profile, userId) {
 }
 export function profileFromRow(row, local = {}) {
   return { ...local, id: row.id, email: row.email, name: row.name, age: row.age, gender: row.gender,
-    height_cm: row.height_cm, weight_kg: row.weight_kg, goal_weight_kg: row.goal_weight,
+    height_cm: row.height_cm, weight_kg: row.weight_kg, start_weight_kg: row.start_weight_kg ?? local.start_weight_kg, goal_weight_kg: row.goal_weight,
     activity_level: row.activity, goal: row.goal, dailyCalorieTarget: row.calories,
     proteinTarget: row.protein, carbTarget: row.carbs, fatTarget: row.fat,
     onboarded: row.onboarded, member_since: row.member_since };

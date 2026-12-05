@@ -1,6 +1,7 @@
 import appConfig from "../../app.json";
 import { useAppearance } from "../contexts/AppearanceContext";
 import { reminderManager } from "../services/reminders";
+import { useUnits } from "../utils/units";
 import { parseSleepTime } from "../utils/sleep";
 import { isActivePaidSubscription } from "../utils/subscriptions";
 import { exportUserData, isExportableKey } from "../services/dataExport";
@@ -291,7 +292,7 @@ function ProfileScreen({ navigation }) {
   // Badge grid
 
   const [reminders,    setReminders]    = useState(false);
-  const [units,        setUnits]        = useState("metric"); // "metric" | "imperial"
+  const [units, setUnits] = useUnits(); // "metric" | "imperial"
 
   const reminderBusy = useRef(false);
   useEffect(() => {
