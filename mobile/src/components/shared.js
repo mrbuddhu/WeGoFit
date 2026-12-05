@@ -1,4 +1,5 @@
 import { useAppearance } from "../contexts/AppearanceContext";
+import { searchFoods } from "../services/foodSearch";
 import { normalizeFoodNutrition } from "../utils/foodNutrition";
 import React, { useState, useEffect, useContext } from "react";
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Modal, KeyboardAvoidingView, Keyboard, TouchableWithoutFeedback, Platform, Alert } from "react-native";
@@ -9,7 +10,7 @@ import { ROSE, C, SH } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { calcTargets, todayKey } from "../utils/calculations";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../lib/supabase";
-import { FOODS, AFRICAN_QUICK_PICKS, COUNTRY_FLAGS } from "../data/foods";
+import { FOODS, COUNTRY_FLAGS } from "../data/foods";
 
 function Card({ children, style }) {
   const appearance = useAppearance();
@@ -233,6 +234,20 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   const [nutrition, setNutrition] = useState(null);
   const [error,     setError]     = useState(null);
   const [errorType, setErrorType] = useState(null);
+  const [matches,   setMatches]   = useState({ query: "", foods: [] });
+
+  // Search the catalog as the user types.
+  useEffect(() => {
+    const q = query.trim();
+    setNutrition(null); setError(null);
+    if (!visible || q.length < 2) { setMatches({ query: "", foods: [] }); return undefined; }
+    let current = true;
+    const timer = setTimeout(() => {
+      searchFoods(q).then(foods => { if (current) setMatches({ query: q, foods }); })
+        .catch(() => { if (current) setMatches({ query: q, foods: [] }); });
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [query, visible]);
 
   useEffect(() => {
     if (visible) {
@@ -271,7 +286,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   const ERROR_MESSAGES = {
     NO_KEY: "The AI service is not configured. Please contact support or use the food lists.",
     INVALID_KEY: "Your AI session could not be authorized. Sign in again or contact support.",
-    UNAUTHENTICATED: "Sign in again before using AI Food Search.",
+    UNAUTHENTICATED: "Sign in again before using an AI estimate.",
     QUOTA_EXCEEDED: "Daily AI limit reached. Try again tomorrow or use the African / Global food lists.",
     TIMEOUT: "Request timed out. Check your internet connection and try again.",
     FOOD_NOT_FOUND: "Couldn't identify that food. Try being more specific e.g. '1 cup rice porridge with milk' or 'ugali 150g'",
@@ -296,7 +311,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   function handleAddNutrition() {
     if (!nutrition) return;
     addFood(meal, {
-      name: nutrition.foodName, serving: nutrition.servingDescription || query,
+      name: `${nutrition.foodName} (AI estimate)`, serving: nutrition.servingDescription || query,
       cal: Math.round(nutrition.calories), p: Math.round(nutrition.protein),
       c: Math.round(nutrition.carbs), f: Math.round(nutrition.fat),
     });
@@ -324,7 +339,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   });
 
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={appearance.styles.overlay}>
@@ -337,7 +352,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
               </Row>
 
               <Row style={{ marginBottom: 12, backgroundColor: appearance.colors.cardLight, borderRadius: 10, padding: 3 }}>
-                {[["african","🌍 African"],["global","🌐 Global"],["ai","🤖 AI Search"]].map(([id, lbl]) => (
+                {[["african","🌍 African"],["global","🌐 Global"],["ai","🔎 Food Search"]].map(([id, lbl]) => (
                   <TouchableOpacity key={id} onPress={() => setTab(id)} style={{
                     flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: "center",
                     backgroundColor: tab === id ? appearance.colors.card : "transparent",
@@ -404,38 +419,51 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
 
               {tab === "ai" && (
                 <>
-                  <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, marginBottom: 10 }}>
-                    Describe any food and AI will estimate the nutrition. e.g. "1 cup rice porridge with milk" or "ugali 150g with sukuma wiki"
-                  </Text>
-                  <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
-                    <TextInput style={[appearance.styles.input, { flex: 1 }]} placeholder="Describe your food..." placeholderTextColor={appearance.color("#777278","color")} value={query} onChangeText={setQuery} onSubmitEditing={() => analyze(query)} />
-                    <TouchableOpacity onPress={() => analyze(query)} disabled={loading} style={{ backgroundColor: ROSE, borderRadius: 12, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" }}>
-                      <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 14 }}>{loading ? "..." : "Analyze"}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {AFRICAN_QUICK_PICKS.map((s, i) => (
-                    <TouchableOpacity key={i} onPress={() => { setQuery(s); analyze(s); }} style={{ padding: 8, marginBottom: 4 }}>
-                      <Text style={{ color: appearance.color("rgba(255,107,53,0.8)","color"), fontSize: 13 }}>💡 {s}</Text>
-                    </TouchableOpacity>
-                  ))}
-                  {nutrition && (
-                    <Card style={{ marginTop: 12 }}>
-                      <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15, marginBottom: 8 }}>{nutrition.foodName}</Text>
-                      {nutrition.servingDescription ? <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginBottom: 8 }}>{nutrition.servingDescription}</Text> : null}
-                      <Row style={{ gap: 16 }}>
-                        <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>{nutrition.calories} kcal</Text>
-                        <Text style={{ color: appearance.color("#29272B","color") }}>P {nutrition.protein}g</Text>
-                        <Text style={{ color: appearance.color("#29272B","color") }}>C {nutrition.carbs}g</Text>
-                        <Text style={{ color: appearance.color("#29272B","color") }}>F {nutrition.fat}g</Text>
-                      </Row>
-                      <PrimaryBtn label="Add to meal" onPress={handleAddNutrition} style={{ marginTop: 12 }} />
-                    </Card>
-                  )}
-                  {error && (
-                    <View style={{ marginTop: 12, padding: 14, backgroundColor: appearance.color("rgba(239,68,68,0.1)","backgroundColor"), borderRadius: 12 }}>
-                      <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 13, textAlign: "center" }}>{error}</Text>
-                    </View>
-                  )}
+                  <TextInput style={[appearance.styles.input, { marginBottom: 10 }]} placeholder="Search any food..." placeholderTextColor={appearance.color("#777278","color")}
+                    value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" />
+                  <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                    {matches.foods.map(food => (
+                      <TouchableOpacity key={food.id} onPress={() => handleAddGlobalFood(food)} style={{
+                        flexDirection: "row", alignItems: "center", padding: 12, marginBottom: 6,
+                        backgroundColor: appearance.color("#FFF0E8","backgroundColor"), borderRadius: 12,
+                      }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "600", fontSize: 14 }}>{food.name}</Text>
+                          <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{food.serving} · {food.cal} kcal · P{food.p} C{food.c} F{food.f}</Text>
+                        </View>
+                        <Text style={{ color: appearance.colors.accentText, fontSize: 20 }}>+</Text>
+                      </TouchableOpacity>
+                    ))}
+                    {!!matches.query && matches.foods.length === 0 && (
+                      <Text style={{ color: appearance.color("#777278","color"), fontSize: 13, textAlign: "center", paddingVertical: 10 }}>
+                        We couldn't find '{matches.query}'. Try another spelling, or get an estimate below.
+                      </Text>
+                    )}
+                    {!!matches.query && !nutrition && (
+                      <TouchableOpacity onPress={() => analyze(query)} disabled={loading} style={{ borderWidth: 1.5, borderColor: ROSE, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 6 }}>
+                        <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 14 }}>{loading ? "Estimating..." : "🤖 Get AI estimate"}</Text>
+                      </TouchableOpacity>
+                    )}
+                    {nutrition && (
+                      <Card style={{ marginTop: 12 }}>
+                        <Text style={{ color: appearance.colors.accentText, fontWeight: "800", fontSize: 11, marginBottom: 4 }}>AI ESTIMATE</Text>
+                        <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15, marginBottom: 8 }}>{nutrition.foodName}</Text>
+                        {nutrition.servingDescription ? <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginBottom: 8 }}>{nutrition.servingDescription}</Text> : null}
+                        <Row style={{ gap: 16 }}>
+                          <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>{nutrition.calories} kcal</Text>
+                          <Text style={{ color: appearance.color("#29272B","color") }}>P {nutrition.protein}g</Text>
+                          <Text style={{ color: appearance.color("#29272B","color") }}>C {nutrition.carbs}g</Text>
+                          <Text style={{ color: appearance.color("#29272B","color") }}>F {nutrition.fat}g</Text>
+                        </Row>
+                        <PrimaryBtn label="Add to meal" onPress={handleAddNutrition} style={{ marginTop: 12 }} />
+                      </Card>
+                    )}
+                    {error && (
+                      <View style={{ marginTop: 12, padding: 14, backgroundColor: appearance.color("rgba(239,68,68,0.1)","backgroundColor"), borderRadius: 12 }}>
+                        <Text style={{ color: appearance.color("#EF4444","color"), fontSize: 13, textAlign: "center" }}>{error}</Text>
+                      </View>
+                    )}
+                  </ScrollView>
                 </>
               )}
             </View>

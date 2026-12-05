@@ -1,0 +1,11 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path');
+const read = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8').replace(/^import .*;\s*$/gm, '').replace(/^export \{[^}]*\};?$/gm, '').replace(/^export /gm, '');
+const search = vm.runInNewContext(read('utils/foodMatch.js') + ';searchLocalFoods');
+const foods = vm.runInNewContext(read('data/foods.js') + ';FOODS');
+assert.equal(search(foods, '').length, 0);
+assert.equal(search(foods, 'zzqxv').length, 0);
+assert.ok(search(foods, 'ugali').length > 0);
+assert.ok(search(foods, 'CHAPATI').some(f => /chapati/i.test(f.name)));
+assert.equal(search([{ name: 'Rice pudding' }, { name: 'Brown rice' }, { name: 'Rice' }], 'rice')[0].name, 'Rice');
+assert.equal(search([{ name: 'Fried egg' }, { name: 'Boiled egg' }], 'fried eggs').length, 1);
+console.log('6 offline food search checks passed.');
