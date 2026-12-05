@@ -6,7 +6,8 @@ import S from "../lib/styles";
 import { ROSE, C } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { supabase } from "../lib/supabase";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { functionError } from "../services/functionError";
+import appConfig from "../../app.json";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 
 // ─── CONTACT SUPPORT SCREEN ───────────────────────────────────────────────────
@@ -38,29 +39,30 @@ export function ContactSupportScreen({ onBack }) {
     setSending(true);
     const ref    = generateTicketRef();
     setTicketRef(ref);
-    const ticket = { ref, subject, message: message.trim(), from: profile?.name,
-      email: profile?.email, sentAt: new Date().toISOString(), status: "pending" };
     try {
-      const existing = await AsyncStorage.getItem("gofit_support_tickets");
-      const tickets  = existing ? JSON.parse(existing) : [];
-      tickets.push(ticket);
-      await AsyncStorage.setItem("gofit_support_tickets", JSON.stringify(tickets));
-    } catch (_e) { /* silent */ }
-    try {
-      const { error } = await supabase.from("support_tickets").insert({
-        user_id:    profile?.id,
-        ref,
-        subject,
-        message:    message.trim(),
-        from_name:  profile?.name  || "",
-        from_email: profile?.email || "",
-        status:     "pending",
+      const { data, error } = await supabase.functions.invoke("support-email", {
+        body: { subject, message: message.trim(), appVersion: appConfig.expo.version, ref },
       });
-      if (error) throw error;
+      if (error) throw await functionError(error);
+      if (data?.sent !== true) throw new Error("The server did not confirm the message was sent.");
       setSent(true);
-    } catch (_e) {
-      Alert.alert("Message not sent", "We could not confirm delivery. Please retry or email support@wegofit.app.");
+    } catch (e) {
+      Alert.alert("Message not sent", e.message, [
+        { text: "Close", style: "cancel" },
+        { text: "Email instead", onPress: () => openMail(ref) },
+      ]);
     } finally { setSending(false); }
+  }
+
+  // Fallback when the server cannot send: open the phone's mail app with the text filled in.
+  function openMail(ref) {
+    const body = `${message.trim()}
+
+Ref: ${ref}
+User: ${profile?.id || ""}
+App version: ${appConfig.expo.version}`;
+    Linking.openURL(`mailto:support@wegofit.app?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)
+      .catch(() => Alert.alert("No mail app", "Email us at support@wegofit.app"));
   }
 
   if (sent) {
