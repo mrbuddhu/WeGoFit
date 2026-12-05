@@ -469,7 +469,7 @@ function TrialReminderModal({ visible, firstName, daysLeft, isExpired, isFirstLo
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal onRequestClose={onDismiss} visible={visible} transparent animationType="fade">
       <View style={{
         flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.45)","backgroundColor"),
         alignItems: "center", justifyContent: "center", padding: 24,

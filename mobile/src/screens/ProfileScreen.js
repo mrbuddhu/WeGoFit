@@ -81,7 +81,7 @@ function SettingsSection({ title, children }) {
 function Sheet({ visible, onClose, children }) {
   const appearance = useAppearance();
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={onClose} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.6)","backgroundColor"), justifyContent: "flex-end" }}>
           <TouchableWithoutFeedback>
@@ -177,7 +177,7 @@ function ClientChangePwModal({ visible, onClose }) {
   const [focused, setFocused] = useState(null);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={() => { onClose(); reset(); }} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <TouchableWithoutFeedback onPress={() => { onClose(); reset(); }} accessible={false}>

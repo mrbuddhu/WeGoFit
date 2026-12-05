@@ -136,7 +136,7 @@ function TimePickerModal({ visible, value, label, onConfirm, onClose }) {
   const preview = fmt12h(wheelTo24(hIdx, mIdx, ampm));
 
   return (
-    <Modal visible={visible} transparent animationType="slide" presentationStyle="overFullScreen">
+    <Modal onRequestClose={onClose} visible={visible} transparent animationType="slide" presentationStyle="overFullScreen">
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.7)","backgroundColor"), justifyContent: "flex-end" }}>
           <TouchableWithoutFeedback>
@@ -262,7 +262,7 @@ function LogSleepModal({ visible, existing, onClose }) {
   ];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={onClose} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.55)","backgroundColor"), justifyContent: "flex-end" }}>

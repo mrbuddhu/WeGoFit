@@ -32,7 +32,7 @@ export function ParticipantsModal({ challenge, onClose }) {
   const count = participants.length;
 
   return (
-    <Modal visible animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={onClose} visible animationType="slide" transparent presentationStyle="overFullScreen">
       <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.6)","backgroundColor"), justifyContent: "flex-end" }}>
         <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 20, borderTopRightRadius: 20,
           maxHeight: SH * 0.82, paddingBottom: 40 }}>

@@ -198,7 +198,7 @@ export function RewardsScreen({ trainSubBar }) {
 
         {/* Badge detail modal */}
         {badge && (
-          <Modal visible={!!badge} transparent animationType="fade">
+          <Modal onRequestClose={() => setBadge(null)} visible={!!badge} transparent animationType="fade">
             <TouchableWithoutFeedback onPress={() => setBadge(null)}>
               <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.85)","backgroundColor"), alignItems: "center", justifyContent: "center", padding: 32 }}>
                 <TouchableWithoutFeedback>

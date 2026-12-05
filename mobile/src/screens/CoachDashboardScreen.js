@@ -514,7 +514,7 @@ export function CoachChangePwModal({ visible, onClose }) {
   const [focused, setFocused] = useState(null);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={() => { onClose(); reset(); }} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <TouchableWithoutFeedback onPress={() => { onClose(); reset(); }} accessible={false}>

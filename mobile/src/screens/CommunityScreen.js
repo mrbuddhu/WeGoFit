@@ -31,7 +31,7 @@ export function BadgeUnlockOverlay({ badge, onClose, onShare, onViewAll }) {
   }, [badge]);
   if (!badge) return null;
   return (
-    <Modal visible={!!badge} transparent animationType="fade">
+    <Modal onRequestClose={onClose} visible={!!badge} transparent animationType="fade">
       <View style={{ flex: 1, backgroundColor: appearance.color("rgba(255,249,245,0.98)","backgroundColor"), alignItems: "center", justifyContent: "center", padding: 24 }}>
         <Text style={{ color: appearance.color("#29272B","color"), fontSize: 28, fontWeight: "800", marginBottom: 16, textAlign: "center" }}>🎉 Badge Unlocked! 🎉</Text>
         <Animated.View style={{ transform: [{ scale }] }}>
@@ -1078,7 +1078,7 @@ export function CommunityScreen({ navigation }) {
       </Modal>
 
       {/* Comments modal */}
-      <Modal visible={!!commentPost} animationType="slide" transparent presentationStyle="overFullScreen">
+      <Modal onRequestClose={() => setCommentPost(null)} visible={!!commentPost} animationType="slide" transparent presentationStyle="overFullScreen">
         <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <TouchableWithoutFeedback onPress={() => setCommentPost(null)} accessible={false}>
@@ -1165,7 +1165,7 @@ export function CommunityScreen({ navigation }) {
       )}
 
       {/* Edit post modal */}
-      <Modal visible={!!editingPost} animationType="slide" transparent presentationStyle="overFullScreen">
+      <Modal onRequestClose={() => { setEditingPost(null); setEditText(""); }} visible={!!editingPost} animationType="slide" transparent presentationStyle="overFullScreen">
         <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <TouchableWithoutFeedback onPress={() => { setEditingPost(null); setEditText(""); }} accessible={false}>
@@ -1202,7 +1202,7 @@ export function CommunityScreen({ navigation }) {
       </Modal>
 
       {/* Community standards modal — shown once */}
-      <Modal visible={showStandards} animationType="fade" transparent presentationStyle="overFullScreen">
+      <Modal onRequestClose={() => setShowStandards(false)} visible={showStandards} animationType="fade" transparent presentationStyle="overFullScreen">
         <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.85)","backgroundColor"), alignItems: "center", justifyContent: "center", padding: 20 }}>
           <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 20, padding: 24, width: "90%" }}>
             {/* Header */}

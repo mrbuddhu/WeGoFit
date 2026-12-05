@@ -205,7 +205,7 @@ function KeyboardSafeView({ children, style, centerContent = true }) {
 function ModalSheet({ visible, onClose, children }) {
   const appearance = useAppearance();
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal onRequestClose={onClose} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <TouchableWithoutFeedback onPress={onClose} accessible={false}>
           <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.45)","backgroundColor") }} />
