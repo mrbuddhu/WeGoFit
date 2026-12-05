@@ -71,8 +71,9 @@ export function createExistingTableTransport({ remote, storage, userId, hash }) 
           if (Object.keys(patch).length > 1) {
             const expected = Object.fromEntries(Object.keys(patch).filter(k=>old[k]!==undefined).map(k=>[k,old[k]]));
             if (actual && sameColumns(actual,patch)) continue;
-            // Initial snapshots may only acknowledge an existing identical profile.
-            if (actual && !op.baseValue) throw Object.assign(new Error("Review the existing cloud profile before replacing it."),{conflict:true});
+            // A first snapshot may fill the empty row sign-up creates (onboarded = false),
+            // but never replaces a profile that has already completed onboarding.
+            if (actual && !op.baseValue && actual.onboarded !== false) throw Object.assign(new Error("Review the existing cloud profile before replacing it."),{conflict:true});
             await writeRow(table,expected,patch,actual,userId);
           }
         } else if (["water_logs","meal_plans"].includes(table)) {

@@ -467,13 +467,22 @@ function ProfileScreen({ navigation }) {
   const syncBusy = useRef(false);
   const exportBusy = useRef(false);
 
+  // Sync runs in the background, so keep re-reading the status while this screen is open.
+  const readSyncStatus = useRef(getSyncStatus);
+  readSyncStatus.current = getSyncStatus;
   useEffect(() => {
-    (async () => {
+    let alive = true;
+    const refresh = async () => {
       const keys = await AsyncStorage.getAllKeys();
+      const status = await readSyncStatus.current();
+      if (!alive) return;
       setLocalEntries(keys.filter(key => isExportableKey(key, session?.userId)).length);
-      const status = await getSyncStatus();
-      if (status.lastSynced) setLastSynced(status.lastSynced);
-    })().catch(() => {});
+      setLastSynced(status.lastSynced);
+    };
+    const run = () => refresh().catch(() => {});
+    run();
+    const timer = setInterval(run, 5000);
+    return () => { alive = false; clearInterval(timer); };
   }, [session?.userId]);
 
   async function handleForceSync() {
