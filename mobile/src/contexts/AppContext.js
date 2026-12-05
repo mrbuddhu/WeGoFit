@@ -1,5 +1,7 @@
 import { C } from "../lib/constants";
 import { deleteAuthenticatedAccount } from "../services/accountDeletion";
+import { workout } from "../services/workoutStore";
+import { reminderManager } from "../services/reminders";
 import React, { useState, useEffect, useRef, useMemo, useContext, createContext } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
@@ -163,7 +165,9 @@ function GoFitProvider({ children, clientId, clientEmail }) {
   async function deleteAccount() {
     const userId = clientId;
     if (!userId) throw new Error("Sign in before deleting your account.");
-    await deleteAuthenticatedAccount(userId);
+    await deleteAuthenticatedAccount(userId, {
+      beforeLocalCleanup: () => Promise.allSettled([reminderManager.disable(userId), workout.clear()]),
+    });
     setProfile(null);
     setDayLog(emptyLog(todayKey()));
     setOnboarded(false);

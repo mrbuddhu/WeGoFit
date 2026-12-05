@@ -8,6 +8,8 @@ import { ROSE, C, SH, PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice, 
 import { Ctx, PaywallCtx } from "../contexts/AppContext";
 import { AuthCtx } from "../contexts/AuthContext";
 import { deleteAuthenticatedAccount } from "../services/accountDeletion";
+import { reminderManager } from "../services/reminders";
+import { workout } from "../services/workoutStore";
 import { isActivePaidSubscription } from "../utils/subscriptions";
 import { startTrial } from "../services/entitlement";
 import { functionError } from "../services/functionError";
@@ -110,7 +112,9 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           onPress: async () => {
             setDeletingAccount(true);
             try {
-              await deleteAuthenticatedAccount(session?.userId);
+              await deleteAuthenticatedAccount(session?.userId, {
+                beforeLocalCleanup: () => Promise.allSettled([reminderManager.disable(session.userId), workout.clear()]),
+              });
               await logout();
             } catch (e) {
               Alert.alert("Account not deleted", e.message);

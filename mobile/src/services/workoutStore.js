@@ -58,12 +58,10 @@ function tick() {
   if (state.session?.status !== "active") return emit({});
   const visible = AppState.currentState === "active";
   // Without live sensors (screen locked indoors) wait, then average over the whole gap.
-  if (now >= holdEnergyUntil && (visible || state.session.outdoor)) {
-    update(s => core.commitEnergy(s, state.weightKg, now));
-  } else {
-    emit({});
-    persist();
-  }
+  const commit = now >= holdEnergyUntil && (visible || state.session.outdoor);
+  // lastSeenAt must advance even with no sensor data, or a restart would treat a
+  // long indoor workout as abandoned at its first second.
+  update(s => ({ ...(commit ? core.commitEnergy(s, state.weightKg, now) : s), lastSeenAt: now }));
 }
 
 function startTicker() {
