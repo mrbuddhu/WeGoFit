@@ -229,6 +229,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   const [tab,       setTab]       = useState(initialTab || "african");
   const [afSearch,  setAfSearch]  = useState("");
   const [afCountry, setAfCountry] = useState("All");
+  const [customServing, setCustomServing] = useState(false);
   const [query,     setQuery]     = useState("");
   const [loading,   setLoading]   = useState(false);
   const [nutrition, setNutrition] = useState(null);
@@ -252,7 +253,7 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
   useEffect(() => {
     if (visible) {
       setTab(initialTab || "african");
-      setAfSearch(""); setAfCountry("All");
+      setAfSearch(""); setAfCountry("All"); setCustomServing(false);
       setQuery(""); setNutrition(null); setError(null); setErrorType(null);
     }
   }, [visible, initialTab]);
@@ -391,12 +392,16 @@ function AddFoodModal({ visible, meal, onClose, initialTab, navigation }) {
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
+                  <TouchableOpacity onPress={() => { setQuery(afSearch); setCustomServing(true); setTab("ai"); }}
+                    style={{ paddingVertical: 12, alignItems: "center" }}>
+                    <Text style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 13 }}>✏️ Estimate a custom serving</Text>
+                  </TouchableOpacity>
                 </>
               )}
 
               {tab === "ai" && (
                 <>
-                  <TextInput style={[appearance.styles.input, { marginBottom: 10 }]} placeholder="Search any food..." placeholderTextColor={appearance.color("#777278","color")}
+                  <TextInput style={[appearance.styles.input, { marginBottom: 10 }]} placeholder={customServing ? "Food and amount, e.g. matoke 2 cups" : "Search any food..."} placeholderTextColor={appearance.color("#777278","color")}
                     value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" />
                   <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                     {matches.foods.map(food => (
