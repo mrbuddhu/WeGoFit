@@ -22,6 +22,8 @@ export function resolveThemeColor(color, isDark, role = "color") {
     "#12666E": "#67DCE7", "#B42318": "#FCA5A5", "#855400": "#FCD34D",
     "#EAF6EC": "#143529", "#E7F7F8": "#15363C", "#FEF2F2": "#3D222B",
     "#FEF3C7": "#3A3020",
+    "#1A1A1A": "#F3F4F6", "#444": "#A6ADB8", "#555": "#A6ADB8",
+    "#FFF8FA": "#111827", "#FFF5F7": "#1F2937",
   };
   const upper = color.toUpperCase();
   if (role === "color" && ["#FFFFFF", "#FFF"].includes(upper)) return color;

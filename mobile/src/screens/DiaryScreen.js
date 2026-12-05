@@ -1,9 +1,10 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, C, SW, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SW } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { Card, Row, Spacer, AddFoodModal } from "../components/shared";
 import { calcTargets, todayKey, getCalorieStatus } from "../utils/calculations";
@@ -39,7 +40,7 @@ export function DiaryScreen({ navigation, nutritionSubBar }) {
         )}
         <Row style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <Text style={[appearance.styles.heading, { color: theme.text }]}>Food Diary 📖</Text>
-          <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 80, height: 40, resizeMode: "contain" }} />
+          <BrandLogo width={80} height={40} />
         </Row>
         <Text style={{ color: theme.textSub, fontSize: 13, marginBottom: 16 }}>{todayKey()}</Text>
 

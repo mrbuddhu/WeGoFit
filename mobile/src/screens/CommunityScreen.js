@@ -1,11 +1,12 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import { readCachedMembership, loadChallengeMembership, joinChallengeMembership } from "../services/challengeMembership";
 import React, { useState, useContext, useEffect, useRef } from "react"
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, FlatList, Modal, TextInput, Alert, Image, Linking, KeyboardAvoidingView, TouchableWithoutFeedback, Platform, ActivityIndicator, StyleSheet, Animated } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import Svg, { Circle } from "react-native-svg"
 import S from "../lib/styles"
-import { ROSE, C, SH, LOGO_URI } from "../lib/constants"
+import { ROSE, C, SH } from "../lib/constants"
 import { Ctx, useTheme } from "../contexts/AppContext"
 import { AuthCtx } from "../contexts/AuthContext"
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared"
@@ -958,7 +959,7 @@ export function CommunityScreen({ navigation }) {
           <Text style={{ color: theme.text, fontSize: 22, fontWeight: "800" }}>WeGoFit Squad 🏆</Text>
           <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>Challenges · Leaderboard · Feed</Text>
         </View>
-        <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 80, height: 40, resizeMode: "contain" }} />
+        <BrandLogo width={80} height={40} />
       </View>
 
       {/* Tab bar */}

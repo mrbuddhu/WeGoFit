@@ -1,9 +1,10 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Image, Linking, ActivityIndicator, BackHandler } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, C, SH, LOGO_URI, PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice, loadPlanPrices } from "../lib/constants";
+import { ROSE, C, SH, PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice, loadPlanPrices } from "../lib/constants";
 import { Ctx, PaywallCtx } from "../contexts/AppContext";
 import { AuthCtx } from "../contexts/AuthContext";
 import { deleteAuthenticatedAccount } from "../services/accountDeletion";
@@ -157,7 +158,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           </TouchableOpacity>
         </View>
         {/* Centre logo */}
-        <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 90, height: 40, resizeMode: "contain" }} />
+        <BrandLogo width={90} height={40} />
         <View style={{ flex: 1, alignItems: "flex-end" }}>
           {!!session?.userId && (
             <TouchableOpacity onPress={handleSignOut} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>

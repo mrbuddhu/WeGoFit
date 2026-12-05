@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFF9F5"
+      "backgroundColor": "#01050F"
     },
     "plugins": [
       [
@@ -26,7 +26,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#FF5A1F"
         }
       ],
@@ -54,7 +54,7 @@
       "splash": {
         "image": "./assets/splash.png",
         "resizeMode": "contain",
-        "backgroundColor": "#FFF9F5"
+        "backgroundColor": "#01050F"
       }
     },
     "android": {
@@ -80,12 +80,12 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#29272B"
+        "backgroundColor": "#070B14"
       },
       "splash": {
         "image": "./assets/splash.png",
         "resizeMode": "contain",
-        "backgroundColor": "#FFF9F5"
+        "backgroundColor": "#01050F"
       },
       "softwareKeyboardLayoutMode": "resize"
     },

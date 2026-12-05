@@ -8,10 +8,11 @@ import { exportUserData, isExportableKey } from "../services/dataExport";
 import { ContactSupportScreen } from "./ContactSupportScreen";
 import { PrivacyPolicyScreen, TermsOfServiceScreen } from "./LegalScreens";
 import React, { useState, useContext, useEffect, useRef } from "react"
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Switch, Alert, Modal, Platform, Linking, Image, ActivityIndicator, StyleSheet, TouchableWithoutFeedback, KeyboardAvoidingView } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import S from "../lib/styles"
-import { ROSE, C, SH, LOGO_URI, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
+import { ROSE, C, SH, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
 import { Ctx, PaywallCtx, useTheme } from "../contexts/AppContext"
 import { AuthCtx } from "../contexts/AuthContext"
 import { pwStrengthFull, EyeBtn } from "./SignInScreen"
@@ -586,7 +587,7 @@ function ProfileScreen({ navigation }) {
         }}>
           {/* Logo top-left */}
           <View style={{ position: "absolute", top: 16, left: 16 }}>
-            <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 160, height: 65, resizeMode: "contain" }} />
+            <BrandLogo width={160} height={65} />
           </View>
 
           {/* Plan badge top-right */}

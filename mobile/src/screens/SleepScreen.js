@@ -2,10 +2,11 @@ import { useAppearance } from "../contexts/AppearanceContext";
 import { lastNDays } from "../utils/mealPlan";
 import Svg, { Text as SvgText, Path, Rect } from "react-native-svg";
 import React, { useState, useContext, useEffect, useRef } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Platform, Image, Linking, TouchableWithoutFeedback, Alert, KeyboardAvoidingView, Keyboard, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, ROSE_DIM, C, SH, SW, LOGO_URI } from "../lib/constants";
+import { ROSE, ROSE_DIM, C, SH, SW } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { SLEEP_GOAL, parseSleepTime, calcSleepDuration, sleepQuality, sleepQualityEmoji, fmtSleepDur, fmt12h, sleepBarColor } from "../utils/sleep";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
@@ -452,7 +453,7 @@ export function SleepScreen({ navigation }) {
               Track your rest, fuel your best
             </Text>
           </View>
-          <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 80, height: 40, resizeMode: "contain" }} />
+          <BrandLogo width={80} height={40} />
         </View>
 
         {/* Today's sleep card */}

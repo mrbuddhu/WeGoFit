@@ -1,5 +1,7 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useRef } from "react";
+import BrandLogo from "../components/BrandLogo";
+import PhotoHero from "../components/PhotoHero";
 import {
   View,
   Text,
@@ -20,7 +22,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Rect, Path, Circle } from "react-native-svg";
 import S from "../lib/styles";
-import { ROSE, ROSE_DIM, C, SH, LOGO_URI } from "../lib/constants";
+import { ROSE, ROSE_DIM, C, SH } from "../lib/constants";
 import { AuthCtx } from "../contexts/AuthContext";
 import { Card, PrimaryBtn, Row, Spacer, KeyboardSafeView } from "../components/shared";
 import { supabase } from "../lib/supabase";
@@ -207,7 +209,7 @@ export function PasswordRecoveryScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24 }} keyboardShouldPersistTaps="handled">
-          <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 190, height: 78, resizeMode: "contain", alignSelf: "center", marginBottom: 32 }} />
+          <BrandLogo width={190} height={78} style={{ alignSelf: "center", marginBottom: 32 }} />
           {done ? (
             <View style={{ alignItems: "center" }}>
               <Text style={{ fontSize: 56 }}>✅</Text>
@@ -313,8 +315,6 @@ function AuthIconPerson() {
 // ─── AUTH SCREEN (Sign In only — Create Account redirects to onboarding) ──────
 export function AuthScreen({ onCreateAccount }) {
   const appearance = useAppearance();
-  const { width: screenWidth } = useWindowDimensions();
-  const brandPhotoSize = Math.max(1, screenWidth - 48);
   const { login } = useContext(AuthCtx);
 
   const [imageLoading, setImageLoading] = useState(true);
@@ -364,10 +364,7 @@ export function AuthScreen({ onCreateAccount }) {
                 style={{ alignSelf: "flex-end", padding: 8, marginBottom: 8 }}>
                 <Text style={{ color: appearance.colors.accentText }}>{appearance.isDark ? "☀ Light mode" : "☾ Dark mode"}</Text>
               </TouchableOpacity>
-              <Image
-                source={require('../../assets/client-brand-photo.png')}
-                style={{ width: brandPhotoSize, height: brandPhotoSize, alignSelf: "center", marginBottom: 16 }}
-                resizeMode="contain" fadeDuration={0}
+              <PhotoHero source={require('../../assets/login-cover.jpg')} style={{ marginHorizontal: -24, marginBottom: 16 }}
                 onLoadStart={() => setImageLoading(true)} onLoadEnd={() => setImageLoading(false)}
                 onError={() => setImageLoading(false)}
               />
@@ -489,7 +486,7 @@ export function AuthScreen({ onCreateAccount }) {
           position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
           backgroundColor: appearance.color("#FFF9F5","backgroundColor"), justifyContent: "center", alignItems: "center", zIndex: 20,
         }}>
-          <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 80, resizeMode: "contain", opacity: 0.9 }} />
+          <BrandLogo width={180} height={80} style={{ opacity: 0.9 }} />
           <ActivityIndicator color={appearance.color("#A83208","color")} size="small" style={{ marginTop: 20 }} />
         </View>
       )}

@@ -1,11 +1,12 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useRef, useEffect } from "react";
+import BrandLogo from "../components/BrandLogo";
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Animated, Image,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Animated, Image, Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, C, SH, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SH } from "../lib/constants";
 import { Ctx, PaywallCtx, useTheme } from "../contexts/AppContext";
 import { calcTargets, getCalorieStatus, todayKey, recalc } from "../utils/calculations";
 import { getMonday, isCurrentWeek } from "../utils/mealPlan";
@@ -15,6 +16,9 @@ import { Card, PrimaryBtn, Row, Spacer, CalRing, MacroBar, WaterWidget, AddFoodM
 import { FOODS, COUNTRY_FLAGS } from "../data/foods";
 import { EXERCISES } from "../data/exercises";
 import { MOCK_LEADERBOARD } from "../data/community";
+
+// White text needs a deeper orange than the brand accent to pass WCAG AA.
+const BANNER_ORANGE = "#B93A0B";
 
 // ─── DASHBOARD ────────────────────────────────────────────────────────────────
 export function DashboardScreen({ navigation }) {
@@ -88,10 +92,15 @@ export function DashboardScreen({ navigation }) {
         {/* Header */}
         <Row style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <View style={{ flex: 1, marginRight: 12 }}>
-            <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 160, height: 65, resizeMode: "contain" }} />
+            <BrandLogo width={160} height={65} />
             <Text style={{ color: appearance.color("#777278","color"), fontSize: 13 }}>{greeting},</Text>
             <Text style={appearance.styles.heading}>{profile?.name || "Athlete"} 👋</Text>
           </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={appearance.isDark ? "Switch to light mode" : "Switch to dark mode"}
+            onPress={() => appearance.toggleDarkMode().catch(error => Alert.alert("Appearance not saved", error.message))}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginRight: 10, backgroundColor: appearance.colors.cardLight }}>
+            <Text style={{ fontSize: 20, color: appearance.colors.accentText }}>{appearance.isDark ? "☀" : "☾"}</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate("Profile")} accessibilityLabel="Edit your profile photo">
             {profile?.avatarUri ? (
               <Image source={{ uri: profile.avatarUri }} style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: ROSE }} />
@@ -105,12 +114,12 @@ export function DashboardScreen({ navigation }) {
 
         {/* Coach TinaBarks banner — dynamic weekly burn message */}
         <TouchableOpacity onPress={() => navigation.navigate("Coach")} activeOpacity={0.85}
-          style={{ backgroundColor: ROSE, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16,
+          style={{ backgroundColor: BANNER_ORANGE, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16,
             flexDirection: "row", alignItems: "center", marginBottom: 14 }}>
           <Text style={{ fontSize: 28, marginRight: 12 }}>💪</Text>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 12 }}>Coach TinaBarks</Text>
+              <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 12 }}>Coach TinaBarks</Text>
               {/* Pulsing dot — unread message indicator */}
               {unreadCoachMessages > 0 && (
                 <Animated.View style={{
@@ -121,11 +130,11 @@ export function DashboardScreen({ navigation }) {
               )}
             </View>
             {unreadCoachMessages > 0 ? (
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2, fontWeight: "600" }}>
+              <Text style={{ color: "#FFFFFF", fontSize: 11, marginTop: 2, fontWeight: "600" }}>
                 New message from Coach TinaBarks 💬
               </Text>
             ) : (
-              <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, marginTop: 2 }}>
+              <Text style={{ color: "#FFFFFF", fontSize: 11, marginTop: 2 }}>
                 {weeklyBurned === 0
                   ? `Your weekly burn goal is ${targets.weeklyBurnTarget.toLocaleString()} kcal. Let's get your first session in today!`
                   : weeklyBurned >= targets.weeklyBurnTarget
@@ -135,7 +144,7 @@ export function DashboardScreen({ navigation }) {
               </Text>
             )}
           </View>
-          <Text style={{ color: appearance.color("#777278","color"), fontSize: 18, marginLeft: 4 }}>›</Text>
+          <Text style={{ color: "#FFFFFF", fontSize: 18, marginLeft: 4 }}>›</Text>
         </TouchableOpacity>
 
         {/* Calorie card — two-column layout */}
@@ -358,17 +367,17 @@ export function DashboardScreen({ navigation }) {
 
         {/* Coach banner */}
         <TouchableOpacity onPress={() => navigation.navigate("Coach")} activeOpacity={0.8}
-          style={[appearance.styles.card, { marginTop: 8, backgroundColor: unreadCoachMessages > 0 ? appearance.color("rgba(255,107,53,0.18)","backgroundColor") : appearance.color("rgba(255,107,53,0.12)","backgroundColor"), borderWidth: 1, borderColor: unreadCoachMessages > 0 ? appearance.color("rgba(255,107,53,0.5)","borderColor") : appearance.color("rgba(255,107,53,0.25)","borderColor"), flexDirection: "row", alignItems: "center" }]}>
+          style={[appearance.styles.card, { marginTop: 8, backgroundColor: BANNER_ORANGE, flexDirection: "row", alignItems: "center" }]}>
           <Text style={{ fontSize: 24, marginRight: 12 }}>💬</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 14 }}>
+            <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14 }}>
               {unreadCoachMessages > 0 ? "New message from Coach TinaBarks 💬" : "Message Coach TinaBarks"}
             </Text>
-            <Text style={{ color: unreadCoachMessages > 0 ? appearance.color("rgba(255,107,53,0.9)","color") : appearance.color("#777278","color"), fontSize: 12 }}>
+            <Text style={{ color: "#FFFFFF", fontSize: 12 }}>
               {unreadCoachMessages > 0 ? `${unreadCoachMessages} unread message${unreadCoachMessages > 1 ? "s" : ""}` : "Available 24/7 · WeGoFit Premium"}
             </Text>
           </View>
-          <Text style={{ color: appearance.colors.accentText, fontSize: 20 }}>›</Text>
+          <Text style={{ color: "#FFFFFF", fontSize: 20 }}>›</Text>
         </TouchableOpacity>
 
         {/* Community rank widget */}

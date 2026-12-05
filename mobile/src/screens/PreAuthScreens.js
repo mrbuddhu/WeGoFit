@@ -1,11 +1,13 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef } from "react";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, FlatList } from "react-native";
+import BrandLogo from "../components/BrandLogo";
+import PhotoHero from "../components/PhotoHero";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, FlatList, StatusBar } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import S from "../lib/styles";
-import { ROSE, C, SH, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SH } from "../lib/constants";
 import { AuthCtx } from "../contexts/AuthContext";
 import { Card, PrimaryBtn, Row, Spacer, KeyboardSafeView } from "../components/shared";
 import { calcTargets, calcBMI, getBMICategory, getSafeCalorieTarget, getCalorieRangeNote, getReferenceRange, calcBMR, calcTDEE, todayKey } from "../utils/calculations";
@@ -114,28 +116,20 @@ export function PreAuthCoachWelcomeScreen({ onNext, onBack }) {
   if (!imageLoaded) {
     return (
       <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
-        <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 72, resizeMode: "contain", opacity: 0.6 }} />
+        <BrandLogo width={180} height={72} style={{ opacity: 0.6 }} />
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
-      <Image
-        source={require('../../assets/client-brand-photo.png')}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", resizeMode: "contain", opacity: 1 }}
-        fadeDuration={0}
-      />
-      <LinearGradient
-        colors={[appearance.color("rgba(255,249,245,0.0)","backgroundColor"), appearance.color("rgba(255,249,245,0.0)","backgroundColor"), appearance.color("rgba(255,249,245,0.55)","backgroundColor"), appearance.color("rgba(255,249,245,0.92)","backgroundColor"), appearance.color("rgba(255,249,245,1.0)","backgroundColor")]}
-        locations={[0, 0.2, 0.45, 0.72, 1.0]}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-      <TouchableOpacity onPress={onBack} accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          style={{ position: "absolute", top: 44, left: 16, zIndex: 2, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}>
-          <Text style={{ color: appearance.colors.accentText, fontSize: 15, fontWeight: "700" }}>← Back</Text>
-        </TouchableOpacity>
-      <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingBottom: 52 }}>
+      <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        style={{ alignSelf: "flex-start", marginTop: (StatusBar.currentHeight || 40) + 4, marginLeft: 16, marginBottom: 4, paddingVertical: 6 }}>
+        <Text style={{ color: appearance.colors.accentText, fontSize: 15, fontWeight: "700" }}>← Back</Text>
+      </TouchableOpacity>
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+          <PhotoHero source={require('../../assets/client-brand-photo.png')} />
+          <View style={{ paddingHorizontal: 28, paddingTop: 20 }}>
         <View style={{
           flexDirection: "row", alignItems: "center", marginBottom: 20,
           backgroundColor: appearance.color("rgba(255,107,53,0.15)","backgroundColor"), borderRadius: 30,
@@ -169,9 +163,10 @@ export function PreAuthCoachWelcomeScreen({ onNext, onBack }) {
         <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center" }}>
           7-Day Free Trial • No Credit Card Required
         </Text>
+          </View>
+        </ScrollView>
       </View>
-    </View>
-  );
+    );
 }
 
 export function PreAuthGoalScreen({ onNext, onBack, initialGoal }) {
@@ -198,7 +193,7 @@ export function PreAuthGoalScreen({ onNext, onBack, initialGoal }) {
       <SafeAreaView style={{ flex: 1, paddingTop: 0 }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+            <BrandLogo width={220} height={90} />
           </View>
           <Row style={{ gap: 6, marginBottom: 16 }}>
             {[0, 1, 2, 3].map(i => (
@@ -266,7 +261,7 @@ export function PreAuthBiggestChallengeScreen({ onNext, onBack, initialChallenge
       <SafeAreaView style={{ flex: 1, paddingTop: 0 }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+            <BrandLogo width={220} height={90} />
           </View>
           <Row style={{ gap: 6, marginBottom: 16 }}>
             {[0, 1, 2, 3].map(i => (
@@ -364,7 +359,7 @@ export function PreAuthPersonalisedPlanScreen({ onNext, onBack, pendingGoal, pen
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
           {/* Logo */}
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+            <BrandLogo width={220} height={90} />
           </View>
           {/* Progress bar — step 4 of 4 pre-auth steps, all filled */}
           <Row style={{ gap: 6, marginBottom: 20 }}>
@@ -524,7 +519,7 @@ export function AccountCreationScreen({ onNext, onBack, onLogin, pendingGoal, pe
 
             {/* Logo */}
             <View style={{ alignItems: "center", marginBottom: 28 }}>
-              <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+              <BrandLogo width={220} height={90} />
             </View>
 
             {/* Title */}
@@ -795,7 +790,7 @@ export function PreAuthAboutYouScreen({ onNext, onBack, initialData }) {
         >
           {/* Logo */}
           <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-            <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+            <BrandLogo width={220} height={90} />
           </View>
           {/* Progress bar */}
           <Row style={{ gap: 6, marginBottom: 16 }}>

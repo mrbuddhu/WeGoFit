@@ -1,5 +1,6 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef, useCallback } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions, BackHandler } from "react-native";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
@@ -10,7 +11,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { StatusBar } from "expo-status-bar";
 import Svg, { Circle, Path } from "react-native-svg";
 import S from "../lib/styles";
-import { ROSE, C, SH, SW, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SH, SW } from "../lib/constants";
 import { AuthCtx } from "../contexts/AuthContext";
 import { Ctx, PaywallCtx, GoFitProvider, useTheme } from "../contexts/AppContext";
 import { Card, Row, Spacer } from "../components/shared";
@@ -305,7 +306,7 @@ function GoFitRoot() {
   if (launching || authLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: appearance.colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <Image source={require("../../assets/Enhanced_Logo.png")} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+        <BrandLogo width={220} height={90} />
         <ActivityIndicator color={ROSE} style={{ marginTop: 24 }} size="small" />
       </View>
     );
@@ -582,7 +583,7 @@ function ClientApp() {
   if (loading || subStatus === "loading") {
     return (
       <View style={{ flex: 1, backgroundColor: appearance.color("#FFFFFF","backgroundColor"), alignItems: "center", justifyContent: "center" }}>
-        <Image source={LOGO_URI} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 180, resizeMode: "contain", marginBottom: 8 }} />
+        <BrandLogo width={180} height={180} style={{ marginBottom: 8 }} />
         <Text style={{ color: appearance.color("#29272B","color"), fontSize: 14, fontWeight: "500", letterSpacing: 0.5, marginBottom: 24 }}>Better Habits. Better You.</Text>
         <ActivityIndicator color={ROSE} style={{ marginTop: 12 }} />
       </View>

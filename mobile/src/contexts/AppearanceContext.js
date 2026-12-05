@@ -7,14 +7,14 @@ import { getTheme, resolveThemeColor } from "../utils/theme";
 
 export const DarkCtx = createContext(null);
 export function AppearanceProvider({ children }) {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [themeReady, setThemeReady] = useState(false);
   const selected = useRef(false);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem("gofit_dark_mode").then(value => {
-      if (alive && !selected.current) setIsDark(value === "true");
+      if (alive && !selected.current) setIsDark(value !== "false");
     }).catch(() => {}).finally(() => { if (alive) setThemeReady(true); });
     return () => { alive = false; };
   }, []);

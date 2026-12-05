@@ -14,7 +14,7 @@ import React, { useState, useContext, useEffect, useCallback, useRef } from "rea
 import { View, Text, ScrollView, TouchableOpacity, TextInput, FlatList, Modal, Alert, Image, Linking, ActivityIndicator, StatusBar, KeyboardAvoidingView, Platform, TouchableWithoutFeedback } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, ROSE_DIM, C, SH, SW, LOGO_URI, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants";
+import { ROSE, ROSE_DIM, C, SH, SW, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants";
 import { AuthCtx } from "../contexts/AuthContext";
 import { Card, PrimaryBtn, SecondaryBtn, Row, Spacer } from "../components/shared";
 import { supabase } from "../lib/supabase";

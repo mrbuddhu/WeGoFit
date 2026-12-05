@@ -1,11 +1,13 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, Alert, Modal } from "react-native";
+import BrandLogo from "../components/BrandLogo";
+import PhotoHero from "../components/PhotoHero";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, Alert, Modal, StatusBar } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Asset } from "expo-asset";
 import S from "../lib/styles";
-import { ROSE, C, SH, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SH } from "../lib/constants";
 import { Ctx, useTheme } from "../contexts/AppContext";
 import { AuthCtx } from "../contexts/AuthContext";
 import { calcTargets, todayKey } from "../utils/calculations";
@@ -76,13 +78,7 @@ export function OnboardingScreen() {
         alignItems: "center",
         justifyContent: "center",
       }}>
-        <Image
-          source={require('../../assets/Enhanced_Logo.png')}
-          style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 180, height: 72,
-            resizeMode: "contain",
-            opacity: 0.6,
-          }}
-        />
+        <BrandLogo width={180} height={72} style={{ opacity: 0.6 }} />
       </View>
     );
   }
@@ -90,38 +86,9 @@ export function OnboardingScreen() {
   if (showWelcome) {
     return (
       <View style={{ flex: 1, backgroundColor: appearance.color("#FFF9F5","backgroundColor") }}>
-        <Image
-          source={require('../../assets/client-brand-photo.png')}
-          style={{
-            position: "absolute",
-            top: 0, left: 0, right: 0, bottom: 0,
-            width: "100%", height: "100%",
-            resizeMode: "contain",
-            opacity: 1,
-          }}
-          fadeDuration={0}
-          onLoad={() => setImageLoaded(true)}
-        />
-        <LinearGradient
-          colors={[
-            appearance.color("rgba(255,249,245,0.0)","backgroundColor"),
-            appearance.color("rgba(255,249,245,0.0)","backgroundColor"),
-            appearance.color("rgba(255,249,245,0.55)","backgroundColor"),
-            appearance.color("rgba(255,249,245,0.92)","backgroundColor"),
-            appearance.color("rgba(255,249,245,1.0)","backgroundColor"),
-          ]}
-          locations={[0, 0.2, 0.45, 0.72, 1.0]}
-          style={{
-            position: "absolute",
-            top: 0, left: 0, right: 0, bottom: 0,
-          }}
-        />
-        <View style={{
-          position: "absolute",
-          bottom: 0, left: 0, right: 0,
-          paddingHorizontal: 28,
-          paddingBottom: 52,
-        }}>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: StatusBar.currentHeight || 40, paddingBottom: 32 }}>
+          <PhotoHero source={require('../../assets/client-brand-photo.png')} />
+          <View style={{ paddingHorizontal: 28, paddingTop: 20 }}>
           <View style={{
             flexDirection: "row",
             alignItems: "center",
@@ -201,7 +168,8 @@ export function OnboardingScreen() {
           }}>
             Takes less than 2 minutes · Personalised just for you
           </Text>
-        </View>
+          </View>
+        </ScrollView>
       </View>
     );
   }
@@ -236,7 +204,7 @@ export function OnboardingScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">
         {/* Logo */}
         <View style={{ alignItems: "center", marginTop: 0, marginBottom: 16 }}>
-          <Image source={require('../../assets/Enhanced_Logo.png')} style={{ backgroundColor: appearance.color("#29272B","image"), borderRadius: 12, width: 220, height: 90, resizeMode: "contain" }} />
+          <BrandLogo width={220} height={90} />
         </View>
 
         {/* Progress */}

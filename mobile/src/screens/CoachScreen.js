@@ -3,7 +3,7 @@ import React, { useState, useContext, useRef, useEffect, useCallback } from "rea
 import { View, Text, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Keyboard, TouchableWithoutFeedback, Platform, Animated, FlatList, Dimensions, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
-import { ROSE, C, SH, LOGO_URI } from "../lib/constants";
+import { ROSE, C, SH } from "../lib/constants";
 import { Ctx, PaywallCtx } from "../contexts/AppContext";
 import { getAICoachReply, generateWelcomeMessage } from "../services/aiCoach";
 import { Card, Row, Spacer } from "../components/shared";
