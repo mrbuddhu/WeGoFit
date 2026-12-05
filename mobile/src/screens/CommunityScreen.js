@@ -501,7 +501,7 @@ export function CommunityScreen({ navigation }) {
                 </View>
               )}
               <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginBottom: 8 }}>🎁 Prize: {ch.prize}</Text>
-              <Text style={{ color: typeColor, fontSize: 12, fontWeight: "600", marginBottom: 10 }}>🏅 {ch.reward}</Text>
+              <Text style={{ color: typeColor, fontSize: 12, fontWeight: "600", marginBottom: 10 }}>{ch.reward}</Text>
               {!joined ? (
                 <TouchableOpacity onPress={() => joinChallenge(ch.id)}
                   style={{ backgroundColor: appearance.color("#FF5A1F","backgroundColor"), borderRadius: 20, paddingVertical: 10, paddingHorizontal: 14,
@@ -938,13 +938,12 @@ export function CommunityScreen({ navigation }) {
 
       {/* Comments modal */}
       <Modal onRequestClose={() => setCommentPost(null)} visible={!!commentPost} animationType="slide" transparent presentationStyle="overFullScreen">
-        <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior="padding">
           <TouchableWithoutFeedback onPress={() => setCommentPost(null)} accessible={false}>
             <View style={{ flex: 1, backgroundColor: appearance.color("rgba(0,0,0,0.55)","backgroundColor") }} />
           </TouchableWithoutFeedback>
           <View style={{ backgroundColor: appearance.color("#FFFFFF","backgroundColor"), borderTopLeftRadius: 24, borderTopRightRadius: 24,
-            maxHeight: "70%", paddingBottom: Platform.OS === "ios" ? 36 : 20 }}>
+            height: "75%", paddingBottom: Platform.OS === "ios" ? 36 : 20 }}>
             <View style={{ width: 40, height: 4, backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 2, alignSelf: "center", marginTop: 12, marginBottom: 12 }} />
             <View style={{ paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
               <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "800", fontSize: 16 }}>

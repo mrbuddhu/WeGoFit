@@ -58,3 +58,13 @@ This version has passed automated checks. It still needs testing on a real phone
 ## For the coach
 - Sign in with your own account.
 - New dashboard: members with search and filters, progress for each member, chat, payments and monthly totals.
+
+## Fixed after the first device test (build 20)
+- Your workout score and step count are now saved to your account.
+- A workout counts only the whole minutes you completed.
+- Logged food keeps its serving size.
+- Comments are easier to read and type while the keyboard is open.
+- Your email shows properly on Profile, and your streak matches the Squad leaderboard.
+- Removed "Cancel anytime": plans do not renew automatically.
+- Removed a large gap at the top of screens and a doubled medal on challenges.
+- On phones without a step sensor, indoor workouts no longer show a step-based score.

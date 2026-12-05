@@ -87,3 +87,9 @@ None of these is implemented.
 - Challenge progress does not advance by itself, and the coach cannot create, edit or end challenges yet.
 - Badge points (Home, Rewards) are still counted on the phone only.
 - The in-app Terms and Privacy text was corrected where it was factually wrong (prices, renewal, data storage, background location). It needs the client's approval.
+
+## After the first device test
+
+- Saved workout minutes are rounded down (at least 1), so 4:36 does not earn the 5-minute Squad points.
+- Indoors with no step sensor there is no integrity score and no challenge points, the same as other exercises the phone cannot check.
+- The Profile streak is the Squad leaderboard streak; it shows 0 when offline.

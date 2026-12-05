@@ -613,7 +613,8 @@ function ClientApp() {
   return (
     <PaywallCtx.Provider value={{ subStatus, trialDays, openPaywall, unreadCoachMessages, clearCoachUnread, incrementCoachUnread, activeRoute }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {/* Safe-area spacer — pushes banners below status bar */}
+        {/* Banners sit below the status bar and above the screens. */}
+        <View style={{ zIndex: 1, elevation: 1 }}>
         <View style={{ height: insets.top, backgroundColor: theme.bg }} />
         {!isOnline && (
           <View style={{
@@ -640,6 +641,9 @@ function ClientApp() {
             <Text style={{ fontSize: 12, color: appearance.colors.accentText, fontWeight: "800" }}>Upgrade Now</Text>
           </TouchableOpacity>
         )}
+        </View>
+        {/* Each screen already leaves room for the status bar, so overlap the spacer above. */}
+        <View style={{ flex: 1, marginTop: -insets.top }}>
         <NavigationContainer
           ref={navigationRef}
           onStateChange={(state) => {
@@ -650,6 +654,7 @@ function ClientApp() {
         >
           {onboarded ? <AppTabs /> : <OnboardingScreen />}
         </NavigationContainer>
+        </View>
         {activeRoute !== "Exercise" && (
           <WorkoutPill userId={session?.userId} onPress={() => navigationRef.isReady() && navigationRef.navigate("Exercise")} />
         )}

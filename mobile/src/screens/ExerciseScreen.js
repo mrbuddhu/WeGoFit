@@ -278,7 +278,7 @@ function SummaryScreen({ snapshot, onSaved }) {
     : !session.outdoor && MOVING_TYPES.includes(type) ? "indoor_cardio" : type;
   const { usesGPS: usesGps, usesPedometer } = getWorkoutThreshold(checkType);
   // Without GPS or steps there is no score to show.
-  const checkable = usesGps || usesPedometer;
+  const checkable = usesGps || (usesPedometer && !session.noStepSensor);
   const integrity = calculateIntegrityScore({ workoutType: checkType, distance_km: distanceKm, avgSpeed_kmh: avg, duration_sec: seconds, stepCount: session.steps });
   if (session.suspicious) { integrity.vehicleFlag = true; integrity.isVerified = false; }
 
@@ -342,7 +342,7 @@ function SummaryScreen({ snapshot, onSaved }) {
           </View>
         )}
         {session.steps > 0 && <Text style={{ color: p.text, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>👟 {session.steps.toLocaleString()} steps</Text>}
-        <Text style={{ color: p.muted, fontSize: 11, textAlign: "center", marginBottom: 14 }}>Estimated from your weight and measured movement.</Text>
+        <Text style={{ color: p.muted, fontSize: 11, textAlign: "center", marginBottom: 14 }}>{!usesGps && (session.noStepSensor || !usesPedometer) ? "Estimated from your weight and the standard value for this exercise." : "Estimated from your weight and measured movement."}</Text>
         {session.route.length > 1 && (
           <View style={{ backgroundColor: p.card, borderRadius: 16, overflow: "hidden", marginBottom: 16, borderWidth: 1, borderColor: p.border }}>
             <RouteMap positions={session.route} height={180} />

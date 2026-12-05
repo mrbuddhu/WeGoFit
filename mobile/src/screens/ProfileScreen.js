@@ -10,6 +10,7 @@ import { PrivacyPolicyScreen, TermsOfServiceScreen } from "./LegalScreens";
 import React, { useState, useContext, useEffect, useRef } from "react"
 import BrandLogo from "../components/BrandLogo";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Switch, Alert, Modal, Platform, Linking, Image, ActivityIndicator, StyleSheet, TouchableWithoutFeedback, KeyboardAvoidingView } from "react-native"
+import { useLeaderboard } from "../components/leaderboard";
 import { SafeAreaView } from "react-native-safe-area-context"
 import S from "../lib/styles"
 import { ROSE, C, SH, COACH_CREDENTIALS, PLAN_PRICE, planMRR, formatPrice } from "../lib/constants"
@@ -50,9 +51,9 @@ function SettingsRow({ iconBg, icon, label, value, onPress, last, hideChevron, v
       }}>
         <Text style={{ fontSize: 16 }}>{icon}</Text>
       </View>
-      <Text style={{ flex: 1, color: appearance.color("#29272B","color"), fontSize: 15 }}>{label}</Text>
+      <Text style={{ flexGrow: 1, flexShrink: 0, marginRight: 8, color: appearance.color("#29272B","color"), fontSize: 15 }}>{label}</Text>
       {value !== undefined && (
-        <Text style={[{ color: appearance.color("#777278","color"), fontSize: 14, marginRight: 6 }, valueStyle]}>{value}</Text>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={[{ flexShrink: 1, textAlign: "right", color: appearance.color("#777278","color"), fontSize: 14, marginRight: 6 }, valueStyle]}>{value}</Text>
       )}
       {!hideChevron && onPress && (
         <Text style={{ color: appearance.color("#777278","color"), fontSize: 18, lineHeight: 22 }}>›</Text>
@@ -358,9 +359,8 @@ function ProfileScreen({ navigation }) {
   const GOAL_LABELS = { lose: "🔥 Losing Weight", gain: "💪 Building Muscle", maintain: "⚖️ Maintaining", fitness: "🏃 Improving Fitness" };
   const ACT_LABELS  = { sedentary: "Sedentary", light: "Light", active: "Active", very: "Very Active" };
 
-  // Streak: count consecutive days with a log entry saved
-  // We approximate using the weights array length as a proxy — a real impl would check stored logs
-  const streak = weights.length > 0 ? Math.min(weights.length, 99) : 0;
+  // Same streak as the Squad leaderboard.
+  const streak = useLeaderboard("week").board?.me?.streak || 0;
 
   // Unlocked achievements (simple heuristics)
   function isUnlocked(id) {
@@ -948,7 +948,7 @@ function ProfileScreen({ navigation }) {
                     flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                   <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                     <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 15 }}>Monthly Plan</Text>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>Flexible · Cancel anytime</Text>
+                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>Flexible · No automatic renewal</Text>
                   </View>
                   <View style={{ alignItems: "flex-end", maxWidth: "45%", flexShrink: 1 }}>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 18 }}>{`${formatPrice("monthly", "USD")}/mo`}</Text>
@@ -963,7 +963,7 @@ function ProfileScreen({ navigation }) {
                   MTN Mobile Money · Airtel Money · Visa · Mastercard
                 </Text>
                 <Text style={{ color: appearance.color("#777278","color"), fontSize: 11, textAlign: "center", marginTop: 6 }}>
-                  Cancel anytime · No hidden fees · Your data is always private.
+                  No automatic renewal · No hidden fees · Your data is always private.
                 </Text>
               </>
             );
