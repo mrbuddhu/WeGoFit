@@ -21,6 +21,7 @@ This version has passed automated checks. It still needs testing on a real phone
 ## Nutrition
 - One search covers all foods, including East African dishes.
 - If nothing is found, you can ask for an estimate. It is clearly marked "AI estimate".
+- You can estimate a custom serving, for example "matoke 2 cups".
 
 ## Train
 - Choose Indoor or Outdoor.
@@ -30,6 +31,12 @@ This version has passed automated checks. It still needs testing on a real phone
 - A "Workout in progress" button brings you back from other screens.
 - New weight tracker under Progress, with a chart, in kg or lbs.
 - Squad is now found under Train. Its bottom tab is gone.
+
+## Squad
+- The leaderboard now shows real members. The sample names and numbers are gone.
+- Points come from what members log. Because members enter this themselves, please check before awarding prizes.
+- Comments now save, and the coach can pin and remove posts.
+- Challenge cards show how many members really joined. Challenge progress bars do not fill by themselves yet.
 
 ## Coach
 - Smaller chat header with less repetition.

@@ -68,6 +68,18 @@ Use a real Android phone with the preview APK, after sections 1 to 4 of `MANUAL_
 - [ ] Log food, water, sleep, a workout and a weight; they appear in the database and on a second phone
 - [ ] Add food offline, reconnect: it syncs
 
+## Squad
+
+- [ ] Post as member A; member B sees it with the right "x minutes ago"
+- [ ] B likes and unlikes it; the count is right after reopening the app
+- [ ] B comments; the count goes up and A sees the comment
+- [ ] A edits and deletes their own post; B has no menu on it
+- [ ] Coach pins a post: it moves to the top for members. Coach removes a post
+- [ ] Coach comments show the COACH label; member comments never do
+- [ ] Leaderboard shows real members; log a meal and tap Refresh: points go up by 10
+- [ ] Home "Rank This Week" matches the leaderboard
+- [ ] With no network, a like or comment shows an error and is not shown as saved
+
 ## Payments
 
 - [ ] Run the PesaPal sandbox test plan in `MANUAL_STEPS.md` section 5

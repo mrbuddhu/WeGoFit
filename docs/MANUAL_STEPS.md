@@ -15,7 +15,8 @@ Supabase project: `yswkyjfsxsbmshliphet` (the one `mobile/eas.json` points to).
 
 Older app builds cannot write subscriptions after this.
 
-1. Run the files in `supabase/migrations/` whose names start with `202612`, in order (`...0001` to `...0007`), in Dashboard → SQL Editor. Do **not** replay the older migration files on the live project.
+1. Run the files in `supabase/migrations/` whose names start with `202612`, in order (`...0001` to `...0008`), in Dashboard → SQL Editor. Do **not** replay the older migration files on the live project.
+   `...0008_squad.sql` replaces every access rule on the Squad posts table. If you added your own rules there, note them first.
 2. Set the function secrets (Dashboard → Edge Functions → Secrets):
 
    | Secret | Value |

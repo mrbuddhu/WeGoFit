@@ -48,6 +48,18 @@ None of these is implemented.
 
 - The AI estimate runs only when the member taps the button, and the result is labelled "AI estimate".
 - The quick-pick chips were removed from the search tab, so nothing shows before the member types.
+- "Estimate a custom serving" under Africa Quick Pick opens Food Search, where the member types the food and amount and asks for an AI estimate.
+
+## Squad
+
+- The invented leaderboard names and totals were removed. The leaderboard is calculated on the server from what members log.
+- Points per day: 10 per meal (up to 4), 50 per workout of 5 minutes or more (up to 2), 20 for 2 L of water, 15 for sleep, 25 for a post, and 100 for every 7 days in a row. Weeks start on Monday, in East Africa time.
+- **Members type these records in themselves, so the leaderboard can be gamed. Check entries by hand before giving a prize.**
+- Squad points are separate from the badge points on Home and Rewards.
+- Other members see a first name, last initial, points and streak. Coach, admin and owner test accounts are not ranked.
+- "Challenges Done" was replaced by "Workouts Logged", because challenge completion is not tracked.
+- Removing a post (member or coach) now deletes it and its comments.
+- The new access rules replace whatever rules the live Squad table has.
 
 ## Look and assets
 
@@ -62,6 +74,6 @@ None of these is implemented.
 ## Left as found
 
 - Coach notification toggles, "Change Email" and "Reset All Demo Data" are still placeholders.
-- Squad code refers to a comments table and a pinned-post column that the deployed database does not have.
-- Squad access rules in the live project were not reviewed or changed.
+- Challenge progress does not advance by itself, and the coach cannot create, edit or end challenges yet.
+- Badge points (Home, Rewards) are still counted on the phone only.
 - The in-app Terms and Privacy text was corrected where it was factually wrong (prices, renewal, data storage, background location). It needs the client's approval.
