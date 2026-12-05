@@ -148,6 +148,13 @@ const COACH = '00000000-0000-4000-8000-00000000000c';
     await assert.rejects(as(A, () => db.exec(`select public.register_push_token('nonsense')`)), /Invalid push token/);
   });
 
+  await test('only staff can award the coach badge, once', async () => {
+    const award = uid => as(uid, async () => (await one(`select public.wegofit_coach_award_badge('${B}', 'tinabarks_choice') as r`)).r);
+    await assert.rejects(award(A), /Coach access required/);
+    assert.equal((await award(COACH)).status, 'awarded');
+    assert.equal((await award(COACH)).status, 'already_awarded');
+  });
+
   await test('deleting the auth user removes their rows only', async () => {
     await db.exec(`delete from auth.users where id='${A}'`);
     for (const t of ['profiles', 'messages', 'weight_logs', 'trials', 'push_tokens']) {

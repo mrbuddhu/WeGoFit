@@ -9,7 +9,9 @@ export function createCoachAwardClient(remote) {
     if (pending.has(key)) return pending.get(key);
     const job = (async () => {
       const { data, error } = await remote.auth.getUser();
-      if (error || !data?.user?.id || !["coach", "admin"].includes(data.user.app_metadata?.role)) throw new Error("An authenticated coach account is required.");
+      if (error || !data?.user?.id) throw new Error("An authenticated coach account is required.");
+      const { data: me } = await remote.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+      if (!["coach", "admin"].includes(me?.role)) throw new Error("An authenticated coach account is required.");
       // This server endpoint must enforce coach assignment and award idempotency.
       // Never send points or call the current user's local badge projection.
       const { data: result, error: awardError } = await remote.rpc("wegofit_coach_award_badge", {

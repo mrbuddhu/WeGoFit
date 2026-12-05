@@ -29,12 +29,12 @@ export async function exportUserData(userId) {
 }
 
 export async function exportCoachData() {
-  const { data, error } = await supabase.rpc("wegofit_coach_export", {});
+  const { data, error } = await supabase.rpc("coach_members");
   if (error) throw new Error(error.message);
   if (!Array.isArray(data)) throw new Error("Coach export was not acknowledged.");
   if (!await Sharing.isAvailableAsync()) throw new Error("File sharing is not available on this device.");
-  const file = `${FileSystem.cacheDirectory}WeGoFit-assigned-clients-${Date.now()}.json`;
-  await FileSystem.writeAsStringAsync(file, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), scope: "assigned clients personal cloud documents", clients: data }, null, 2));
-  try { await Sharing.shareAsync(file, { mimeType: "application/json", dialogTitle: "Export Assigned Client Data" }); }
+  const file = `${FileSystem.cacheDirectory}WeGoFit-members-${Date.now()}.json`;
+  await FileSystem.writeAsStringAsync(file, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), scope: "member summaries", clients: data }, null, 2));
+  try { await Sharing.shareAsync(file, { mimeType: "application/json", dialogTitle: "Export Member Data" }); }
   finally { await FileSystem.deleteAsync(file, { idempotent: true }).catch(() => {}); }
 }

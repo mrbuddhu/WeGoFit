@@ -141,11 +141,12 @@ export function CoachScreen({ navigation }) {
         setMsgs(withWelcome);
         await AsyncStorage.setItem(flagKey, "true");
       } else {
-        setMsgs(base);
+        const queued = raw ? JSON.parse(raw).filter(q => !base.some(m => m.text === q.text)) : [];
+        setMsgs([...base, ...queued]);
       }
     }
     loadMessages();
-  }, [profile?.id]);
+  }, [profile?.id, activeRoute === "Coach"]);
 
   const flushQueue = useCallback(async () => {
     if (flushingRef.current || !profile?.id) return;
@@ -257,7 +258,7 @@ export function CoachScreen({ navigation }) {
     <SafeAreaView style={appearance.styles.screen}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: appearance.color("#FFF9F5","backgroundColor"),
-        paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16,
+        paddingTop: 8, paddingBottom: 8, paddingHorizontal: 16,
         borderBottomWidth: 0.5, borderBottomColor: appearance.color("#EDE7E3","borderBottomColor") }}>
         {/* Back button */}
         <TouchableOpacity onPress={() => navigation.goBack()}
@@ -274,7 +275,7 @@ export function CoachScreen({ navigation }) {
         <View style={{ flex: 1 }}>
           <Text style={{ color: appearance.color("#29272B","color"), fontWeight: "700", fontSize: 16 }}>Coach TinaBarks</Text>
           <Text style={{ color: appearance.colors.accentText, fontSize: 12 }}>
-            {isOnline ? "WeGoFit Head Coach 👑" : "Offline · Messages queued"}
+            {isOnline ? "Head Coach 👑" : "Offline · Messages queued"}
           </Text>
         </View>
       </View>
@@ -316,7 +317,7 @@ export function CoachScreen({ navigation }) {
                     {[0, 1, 2].map(i => <TypingDot key={i} delay={i * 180} />)}
                   </View>
                   <Text style={{ fontSize: 11, color: appearance.colors.grey, fontStyle: "italic", marginLeft: 8 }}>
-                    TinaBarks is typing...
+                    typing...
                   </Text>
                 </Row>
               );
@@ -350,7 +351,7 @@ export function CoachScreen({ navigation }) {
                 <Text style={{ color: appearance.color("#AAAAAA","color"), fontSize: 10, marginTop: 2, marginHorizontal: 36 }}>{fmtTime(item.ts)}</Text>
                 {item.isAIReply && (
                   <Text style={{ fontSize: 10, color: appearance.colors.grey, fontStyle: "italic", marginTop: 2, marginLeft: 36 }}>
-                    🤖 AI Assistant · TinaBarks will follow up personally
+                    🤖 AI Assistant reply
                   </Text>
                 )}
               </View>
