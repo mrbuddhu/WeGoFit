@@ -35,8 +35,8 @@ function planMRR(clients) {
 }
 
 const PLAN_PRICES = {
-  monthly: { USD: 9.99, UGX: 38000 },
-  annual:  { USD: 79.99, UGX: 300000 },
+  monthly: { USD: 9.99 },
+  annual:  { USD: 79.99 },
 };
 
 const PLAN_DISPLAY = {

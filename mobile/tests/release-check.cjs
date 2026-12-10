@@ -117,8 +117,8 @@ test('malformed meal plans rejected before rendering', () => {
 });
 test('footer and correct project configured', () => {
   const profile=source('src/screens/ProfileScreen.js');
-  assert.ok(profile.includes('Crafted with ❤️ @SanganakHQ'));
-  assert.ok(profile.includes('https://SanganakHQ.com'));
+  assert.match(profile,/Crafted with ❤️ <Text[^>]*>@SanganakHQ<\/Text>/);
+  assert.ok(profile.includes('https://www.sanganakhq.com'));
   const eas=JSON.parse(source('eas.json'));
   for(const config of Object.values(eas.build)) {
     assert.equal(config.env.EXPO_PUBLIC_SUPABASE_URL,'https://yswkyjfsxsbmshliphet.supabase.co');

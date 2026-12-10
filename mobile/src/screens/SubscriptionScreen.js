@@ -1,7 +1,7 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect } from "react";
 import BrandLogo from "../components/BrandLogo";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Image, Linking, ActivityIndicator, BackHandler } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Image, Linking, ActivityIndicator, BackHandler, Modal } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import S from "../lib/styles";
 import { ROSE, C, SH, PLAN_PRICES, PLAN_DISPLAY, CURRENCY_SYMBOLS, formatPrice, loadPlanPrices } from "../lib/constants";
@@ -13,6 +13,7 @@ import { workout } from "../services/workoutStore";
 import { isActivePaidSubscription } from "../utils/subscriptions";
 import { startTrial } from "../services/entitlement";
 import { functionError } from "../services/functionError";
+import { ContactSupportScreen } from "./ContactSupportScreen";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 import { supabase } from "../lib/supabase";
 
@@ -22,7 +23,8 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
   const appearance = useAppearance();
   const { session, logout }    = useContext(AuthCtx);
   const [plan,       setPlan]       = useState("annual");
-  const [currency,   setCurrency]   = useState("UGX");
+  const currency = "USD";
+  const [showSupport, setShowSupport] = useState(false);
   const [loading,    setLoading]    = useState(false);
   const [trialLoading, setTrialLoading] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -124,12 +126,6 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
         },
       ]
     );
-  }
-
-  async function handleContactSupport() {
-    const url = "mailto:support@wegofit.app?subject=WeGoFit%20Support%20Request";
-    try { await Linking.openURL(url); }
-    catch (_e) { Alert.alert("Contact Support", "Email us at support@wegofit.app"); }
   }
 
   function handleSignOut() {
@@ -243,31 +239,8 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           ))}
         </View>
 
-        {/* Currency selector */}
-        <Text style={{ fontSize: 12, fontWeight: "700", color: appearance.color("#777278","color"), marginTop: 24, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.8 }}>
-          Currency
-        </Text>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {["USD", "UGX"].map(cur => (
-            <TouchableOpacity
-              key={cur}
-              onPress={() => setCurrency(cur)}
-              style={{
-                flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: "center",
-                backgroundColor: currency === cur ? ROSE : appearance.color("#FFFFFF","backgroundColor"),
-                borderWidth: 1.5,
-                borderColor: currency === cur ? ROSE : appearance.color("#EDE7E3","borderColor"),
-              }}>
-              <Text style={{ fontWeight: "700", fontSize: 14, color: currency === cur ? appearance.color("#29272B","onAccent") : appearance.color("#777278","color") }}>{cur}</Text>
-              <Text style={{ fontSize: 10, color: currency === cur ? appearance.color("#FFD6E8","color") : appearance.color("#777278","color"), marginTop: 2 }}>
-                {cur === "USD" ? "International" : cur === "UGX" ? "Uganda" : "Kenya"}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
         {/* Plan selector */}
-        <Text style={{ fontSize: 12, fontWeight: "700", color: appearance.color("#777278","color"), marginTop: 20, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.8 }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: appearance.color("#777278","color"), marginTop: 24, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.8 }}>
           Choose Plan
         </Text>
 
@@ -289,7 +262,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
                 {formatPrice("monthly", currency)}
               </Text>
               <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, color: appearance.color("#777278","color"), textAlign: "right" }}>
-                {`/ month${currency === "UGX" ? ` · (${formatPrice("monthly", "USD")})` : ""}`}
+                / month
               </Text>
             </View>
           </View>
@@ -319,7 +292,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
                 {formatPrice("annual", currency)}
               </Text>
               <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, color: appearance.color("#777278","color"), textAlign: "right" }}>
-                {`/ year${currency === "UGX" ? ` · (${formatPrice("annual", "USD")})` : ""}`}
+                / year
               </Text>
             </View>
           </View>
@@ -410,7 +383,7 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           borderTopWidth: 1, borderTopColor: appearance.color("#EDE7E3","borderTopColor"),
           paddingTop: 20, gap: 14, alignItems: "center",
         }}>
-          <TouchableOpacity onPress={handleContactSupport} hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}>
+          <TouchableOpacity onPress={() => setShowSupport(true)} hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}>
             <Text style={{ fontSize: 13, color: appearance.color("#777278","color"), fontWeight: "500" }}>Contact Support</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -429,6 +402,9 @@ export function SubscriptionScreen({ onSubscribed, expiredTrial, trialStats, onB
           </TouchableOpacity>
         </View>
       </ScrollView>
+      <Modal visible={showSupport} animationType="slide" onRequestClose={() => setShowSupport(false)}>
+        <ContactSupportScreen backLabel="Back" onBack={() => setShowSupport(false)} />
+      </Modal>
     </SafeAreaView>
   );
 }

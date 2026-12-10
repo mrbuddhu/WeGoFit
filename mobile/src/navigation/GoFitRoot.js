@@ -1,7 +1,7 @@
 import { useAppearance } from "../contexts/AppearanceContext";
 import React, { useState, useContext, useEffect, useRef, useCallback } from "react";
 import BrandLogo from "../components/BrandLogo";
-import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions, BackHandler } from "react-native";
+import { View, Text, TouchableOpacity, Image, ActivityIndicator, Modal, Alert, Animated, Dimensions, BackHandler, Platform } from "react-native";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import { registerForPush } from "../services/push";
@@ -642,8 +642,8 @@ function ClientApp() {
           </TouchableOpacity>
         )}
         </View>
-        {/* Each screen already leaves room for the status bar, so overlap the spacer above. */}
-        <View style={{ flex: 1, marginTop: -insets.top }}>
+        {/* Android screens add their own status bar gap, so overlap the spacer above. iOS must not. */}
+        <View style={{ flex: 1, marginTop: Platform.OS === "android" ? -insets.top : 0 }}>
         <NavigationContainer
           ref={navigationRef}
           onStateChange={(state) => {

@@ -11,7 +11,7 @@ import appConfig from "../../app.json";
 import { Card, PrimaryBtn, Row, Spacer } from "../components/shared";
 
 // ─── CONTACT SUPPORT SCREEN ───────────────────────────────────────────────────
-export function ContactSupportScreen({ onBack }) {
+export function ContactSupportScreen({ onBack, backLabel = "Back to Profile" }) {
   const appearance = useAppearance();
   const { profile } = useContext(Ctx);
   const { theme }   = useTheme();
@@ -86,7 +86,7 @@ App version: ${appConfig.expo.version}`;
         </View>
         <TouchableOpacity onPress={onBack}
           style={{ backgroundColor: ROSE, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 40 }}>
-          <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 16, fontWeight: "800" }}>Back to Profile</Text>
+          <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 16, fontWeight: "800" }}>{backLabel}</Text>
         </TouchableOpacity>
       </View>
     );

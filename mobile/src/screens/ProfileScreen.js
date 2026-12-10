@@ -934,7 +934,6 @@ function ProfileScreen({ navigation }) {
                   </View>
                   <View style={{ alignItems: "flex-end", maxWidth: "45%", flexShrink: 1 }}>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 18 }}>{`${formatPrice("annual", "USD")}/yr`}</Text>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 10 }}>{`${formatPrice("annual", "UGX")}/yr`}</Text>
                     <View style={{ backgroundColor: appearance.color("#EDE7E3","backgroundColor"), borderRadius: 10,
                       paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 }}>
                       <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 10, fontWeight: "700" }}>MOST POPULAR</Text>
@@ -952,7 +951,6 @@ function ProfileScreen({ navigation }) {
                   </View>
                   <View style={{ alignItems: "flex-end", maxWidth: "45%", flexShrink: 1 }}>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: appearance.colors.accentText, fontWeight: "700", fontSize: 18 }}>{`${formatPrice("monthly", "USD")}/mo`}</Text>
-                    <Text style={{ color: appearance.color("#777278","color"), fontSize: 10 }}>{`${formatPrice("monthly", "UGX")}/mo`}</Text>
                   </View>
                 </TouchableOpacity>
                 {/* Trust footer */}
@@ -1004,8 +1002,8 @@ function ProfileScreen({ navigation }) {
                       </Text>
                       <Text style={{ color: appearance.color("#777278","color"), fontSize: 13 }}>
                         {isVIP ? "Full premium access · Complimentary"
-                          : isAnnual ? `${formatPrice("annual", "USD")} (${formatPrice("annual", "UGX")}) · Billed yearly`
-                          : `${formatPrice("monthly", "USD")} (${formatPrice("monthly", "UGX")}) · Billed monthly`}
+                          : isAnnual ? `${formatPrice("annual", "USD")} for one year`
+                          : `${formatPrice("monthly", "USD")} for one month`}
                       </Text>
                       {!isVIP && lastPayment && (
                         <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 4 }}>
@@ -1014,7 +1012,7 @@ function ProfileScreen({ navigation }) {
                       )}
                       {!isVIP && nextBilling && (
                         <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, marginTop: 2 }}>
-                          Next billing: {nextBilling}
+                          Access until: {nextBilling}
                         </Text>
                       )}
                     </View>
@@ -1054,7 +1052,7 @@ function ProfileScreen({ navigation }) {
                                 flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                               <View>
                                 <Text style={{ color: appearance.color("#29272B","onAccent"), fontWeight: "700", fontSize: 15 }}>Switch to Annual 🏆</Text>
-                                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{`${formatPrice("annual", "USD")} (${formatPrice("annual", "UGX")}) / year`}</Text>
+                                <Text style={{ color: appearance.color("#777278","color"), fontSize: 12 }}>{`${formatPrice("annual", "USD")} / year`}</Text>
                               </View>
                               <Text style={{ color: appearance.color("#29272B","onAccent"), fontSize: 20 }}>›</Text>
                             </TouchableOpacity>
@@ -1190,10 +1188,11 @@ function ProfileScreen({ navigation }) {
           {[
             { icon: "💬", label: "Message Coach TinaBarks",
               onPress: () => navigation?.navigate("Coach") },
-            { icon: "⭐", label: "Rate WeGoFit",
+            // The store listing link is Google Play only until there is an App Store ID.
+            ...(Platform.OS === "android" ? [{ icon: "⭐", label: "Rate WeGoFit",
               onPress: () => Linking.openURL("market://details?id=app.wegofit.mobile")
                 .catch(() => Linking.openURL("https://play.google.com/store/apps/details?id=app.wegofit.mobile"))
-                .catch(() => Alert.alert("Rate WeGoFit", "Search for WeGoFit in your app store.")) },
+                .catch(() => Alert.alert("Rate WeGoFit", "Search for WeGoFit in your app store.")) }] : []),
             { icon: "📧", label: "Contact Support",
               onPress: () => setShowSupport(true) },
             { icon: "📜", label: "Privacy Policy",
@@ -1322,12 +1321,12 @@ function ProfileScreen({ navigation }) {
           <TouchableOpacity
             accessibilityRole="link"
             accessibilityLabel="Crafted with love at SanganakHQ. Open SanganakHQ website"
-            onPress={() => Linking.openURL("https://SanganakHQ.com").catch(() => {
-              Alert.alert("Could not open website", "Please open https://SanganakHQ.com in your browser.");
+            onPress={() => Linking.openURL("https://www.sanganakhq.com").catch(() => {
+              Alert.alert("Could not open website", "Please open www.sanganakhq.com in your browser.");
             })}
-            style={{ paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 }}>
+            style={{ alignSelf: "stretch", paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 }}>
             <Text style={{ color: appearance.color("#777278","color"), fontSize: 12, textAlign: "center", lineHeight: 18 }}>
-              Crafted with ❤️ @SanganakHQ
+              Crafted with ❤️ <Text style={{ color: appearance.colors.accentText, fontWeight: "700" }}>@SanganakHQ</Text>
             </Text>
           </TouchableOpacity>
         </View>

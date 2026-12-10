@@ -11,6 +11,7 @@ Deno.serve(async (req: Request) => {
     const user = await requireUser(req);
     if (!user?.email) return json({ error: "Sign in again before starting a payment." }, 401);
     const { plan, currency } = await req.json();
+    if (currency !== "USD") return json({ error: "Payments are now in US dollars. Choose USD and try again." }, 400);
     const db = admin();
 
     const { data: price, error: priceError } = await db.from("plan_prices").select("amount")
@@ -46,7 +47,7 @@ Deno.serve(async (req: Request) => {
         id: reference, currency, amount: Number(price.amount),
         description: `WeGoFit ${plan === "annual" ? "Annual" : "Monthly"} Plan`,
         callback_url: ipnUrl, notification_id: ipnId,
-        billing_address: { email_address: user.email, first_name: first, last_name: rest.join(" "), country_code: currency === "UGX" ? "UG" : "" },
+        billing_address: { email_address: user.email, first_name: first, last_name: rest.join(" "), country_code: "" },
       },
     });
     if (!order.redirect_url) throw new Error("PesaPal did not return a payment page");
