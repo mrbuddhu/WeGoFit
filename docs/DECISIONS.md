@@ -99,3 +99,4 @@ None of these is implemented.
 - The server refuses non-USD orders. The UGX rows in `plan_prices` are kept, so no database change is needed.
 - The website had its own older prices ($20 / $192); they now match the app.
 - iOS is built for the Simulator only, because no Apple Developer credentials are set up.
+- Prices and orders are in US$; the customer may pay in their own money. If PesaPal reports the payment in UGX, KES, TZS or RWF, it is accepted when it is at least a conservative equivalent of the US$ price. Other reported currencies are logged and need a manual check.

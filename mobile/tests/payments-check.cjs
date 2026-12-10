@@ -19,6 +19,15 @@ const assert = require('node:assert/strict'), path = require('node:path'), url =
     assert.equal(decidePayment(row, 'REF1', { ...tx, currency: 'USD' }, now).action, 'ignore');
     assert.equal(decidePayment(null, 'REF1', tx, now).action, 'ignore');
   });
+  test('a US$ order paid in local money activates, but not for too little', () => {
+    const usd = { ...row, amount: 9.99, currency: 'USD' };
+    const paid = (amount, currency) => decidePayment(usd, 'REF1', { ...tx, amount, currency }, now).action;
+    assert.equal(paid(9.99, 'USD'), 'activate');
+    assert.equal(paid(36500, 'UGX'), 'activate');
+    assert.equal(paid(1290, 'KES'), 'activate');
+    assert.equal(paid(10, 'UGX'), 'ignore');
+    assert.equal(paid(9.99, 'EUR'), 'ignore');
+  });
   test('repeat notices neither extend nor revoke an active plan', () => {
     const active = { ...row, status: 'active', paid_at: now.toISOString() };
     assert.equal(decidePayment(active, 'REF1', tx, now).action, 'ignore');
