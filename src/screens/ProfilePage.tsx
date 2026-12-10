@@ -496,7 +496,7 @@ function TermsModal({ visible, onClose }: { visible: boolean; onClose: () => voi
   const sections = [
     { title: '1. Acceptance of Terms', body: 'By using WeGoFit, you agree to these Terms of Service. If you do not agree, please do not use the app. These terms may be updated periodically and continued use constitutes acceptance.' },
     { title: '2. Use of Service', body: 'WeGoFit is a fitness tracking and coaching app. Content provided is for informational purposes only and does not constitute medical advice. Always consult a healthcare professional before starting a fitness programme.' },
-    { title: '3. Subscription & Billing', body: 'Premium subscriptions are billed monthly ($20/month) or annually ($192/year). Payments are processed via Pesapal, MTN Mobile Money, Airtel Money, Visa, or Mastercard.' },
+    { title: '3. Subscription & Billing', body: 'Premium subscriptions are priced at US$9.99 for one month or US$79.99 for one year, with no automatic renewal. Payments are processed via Pesapal, MTN Mobile Money, Airtel Money, Visa, or Mastercard.' },
     { title: '4. Cancellation Policy', body: 'You may cancel your subscription at any time by contacting support@wegofit.app. Cancellation takes effect at the end of your current billing period. No partial refunds are provided.' },
     { title: '5. Limitation of Liability', body: 'WeGoFit is not liable for any injury, loss, or damage arising from use of the app or reliance on its content. Results vary by individual. The app does not guarantee specific fitness outcomes.' },
   ];
@@ -835,8 +835,8 @@ return (
               </button>
               <div style={{ display: 'flex', gap: 10 }}>
                 {[
-                  { plan: 'Annual',  price: '$16/mo', sub: 'Save 20% · Best Value', highlight: true },
-                  { plan: 'Monthly', price: '$20/mo', sub: 'Cancel anytime',         highlight: false },
+                  { plan: 'Annual',  price: '$6.67/mo', sub: '$79.99 a year · Save 33%', highlight: true },
+                  { plan: 'Monthly', price: '$9.99/mo', sub: 'No automatic renewal',   highlight: false },
                 ].map(p => (
                   <div key={p.plan} onClick={onUpgrade} style={{ flex: 1, backgroundColor: p.highlight ? 'rgba(249,115,22,0.12)' : CARD, border: `1px solid ${p.highlight ? ORANGE : 'rgba(255,255,255,0.1)'}`, borderRadius: 12, padding: 12, cursor: 'pointer', textAlign: 'center' }}>
                     <div style={{ color: '#FFF', fontWeight: 700, fontSize: 14 }}>{p.plan}</div>
@@ -859,7 +859,7 @@ return (
                   {subscription === 'annual' ? '👑 WeGoFit Annual' : '⚡ WeGoFit Monthly'}
                 </div>
                 <div style={{ color: GREY, fontSize: 13 }}>
-                  {subscription === 'annual' ? '$16/month · Billed $192/year' : '$20/month · Billed monthly'}
+                  {subscription === 'annual' ? '$79.99 for one year' : '$9.99 for one month'}
                 </div>
                 {subRecord?.paid_at && (
                   <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 12, marginTop: 6 }}>

@@ -280,6 +280,7 @@ export default function App() {
           'Apikey':        anonKey,
         },
         body: JSON.stringify({
+          plan,
           merchant_reference: orderId,
           currency:           meta?.currency ?? 'USD',
           amount:             meta?.amount   ?? 0,
@@ -295,19 +296,7 @@ export default function App() {
         throw new Error(orderData?.error ?? orderData?.message ?? `Payment error (${res.status}). Please try again.`);
       }
 
-      // Record a PENDING subscription — IPN webhook sets status to "active" after confirmed payment
-      await supabase.from('subscriptions').upsert({
-        user_id:          userId,
-        email:            userEmail,
-        plan,
-        currency:         meta?.currency ?? 'USD',
-        amount:           meta?.amount   ?? 0,
-        status:           'pending',
-        pesapal_order_id: orderId,
-        start_date:       new Date().toISOString(),
-        updated_at:       new Date().toISOString(),
-      }, { onConflict: 'user_id' });
-
+      // The server records the pending subscription; the app must not overwrite its reference.
       // Open payment page in new tab
       window.open(orderData.redirect_url, '_blank');
       setPaymentMessage('Payment page opened. Complete your payment then click Check Payment Status');

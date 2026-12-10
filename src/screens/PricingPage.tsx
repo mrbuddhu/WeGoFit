@@ -13,17 +13,11 @@ interface Props {
   externalMessage?: string;
 }
 
-type Currency = 'UGX' | 'USD';
+type Currency = 'USD';
 type PlanType = 'monthly' | 'annual';
 
-const currencies: { id: Currency; label: string; flag: string }[] = [
-  { id: 'USD', label: 'International', flag: '🌐' },
-  { id: 'UGX', label: 'Uganda',        flag: '🇺🇬' },
-];
-
 const pricing: Record<Currency, { monthly: string; annual: string; annualPerMonth: string; annualSave: string }> = {
-  USD: { monthly: '$20',         annual: '$192',         annualPerMonth: '$16/mo',   annualSave: 'Save $48' },
-  UGX: { monthly: 'UGX 74,000', annual: 'UGX 710,000',  annualPerMonth: '≈ 59k/mo', annualSave: 'Save UGX 178k' },
+  USD: { monthly: '$9.99', annual: '$79.99', annualPerMonth: '$6.67/mo', annualSave: 'Save $39.89' },
 };
 
 const features = [
@@ -42,15 +36,14 @@ const featurePills = [
 ];
 
 const PLAN_AMOUNTS: Record<Currency, Record<PlanType, number>> = {
-  USD: { monthly: 20,    annual: 192    },
-  UGX: { monthly: 74000, annual: 710000 },
+  USD: { monthly: 9.99, annual: 79.99 },
 };
 
 const STEP = 6;
 const TOTAL = 6;
 
 export default function PricingPage({ isOnboarding, onSelectPlan, onMaybeLater, onBack, externalMessage }: Props) {
-  const [currency, setCurrency] = useState<Currency>('UGX');
+  const currency: Currency = 'USD';
   const [plan,     setPlan]     = useState<PlanType>('annual');
 
   const p = pricing[currency];
@@ -132,33 +125,6 @@ export default function PricingPage({ isOnboarding, onSelectPlan, onMaybeLater, 
           ))}
         </div>
 
-        {/* Currency selector */}
-        <div style={{ marginBottom: 20 }}>
-          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 10 }}>CURRENCY</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {currencies.map(c => {
-              const sel = currency === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => setCurrency(c.id)}
-                  style={{
-                    flex: 1, padding: '10px 8px', borderRadius: 12,
-                    border: `2px solid ${sel ? '#F97316' : 'rgba(255,255,255,0.1)'}`,
-                    backgroundColor: sel ? 'rgba(249,115,22,0.12)' : 'rgba(255,255,255,0.04)',
-                    cursor: 'pointer', transition: 'all 0.18s ease',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-                  }}
-                >
-                  <span style={{ fontSize: 18 }}>{c.flag}</span>
-                  <span style={{ color: sel ? '#F97316' : '#fff', fontSize: 13, fontWeight: 700 }}>{c.id}</span>
-                  <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 10 }}>{c.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Plan cards — side by side on desktop */}
         <div style={{ marginBottom: 6 }}>
           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 16 }}>CHOOSE PLAN</p>
@@ -193,7 +159,7 @@ export default function PricingPage({ isOnboarding, onSelectPlan, onMaybeLater, 
               }}
             >
               <div style={{ color: '#fff', fontWeight: 800, fontSize: 16, marginBottom: 3 }}>Monthly Plan</div>
-              <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 10 }}>Cancel anytime · Start transforming today</div>
+              <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginBottom: 10 }}>No automatic renewal · Start transforming today</div>
               <div style={{ color: plan === 'monthly' ? '#F97316' : 'rgba(255,255,255,0.7)', fontWeight: 900, fontSize: 20 }}>{p.monthly}</div>
               <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>/month</div>
             </div>
