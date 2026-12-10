@@ -166,7 +166,7 @@ eas build --platform android --profile production   # AAB for Play
 7. Can you share the build 18 source, or confirm what changed in it?
 
 ## USD only and iPhone builds
-1. Deploy the `pesapal-order` function so older app copies can no longer start a UGX payment.
+1. Done 11 December 2026: `pesapal-order` (US$ orders only) and `pesapal-ipn` (accepts local-currency confirmation) are deployed.
 2. Make one real US$ payment on a Ugandan number and confirm MTN and Airtel Mobile Money are offered. This is not yet confirmed.
 3. An iPhone (not Simulator) build needs an Apple Developer account. Run `eas build -p ios --profile preview` once and sign in when asked.
 4. The website changes must be published to wegofit.app by whoever hosts it.
