@@ -53,7 +53,7 @@ This version has passed automated checks. It still needs testing on a real phone
 ## Subscription
 - The paywall has a Log Out button and a back arrow.
 - Your trial and subscription are checked securely by the server.
-- Prices are unchanged: UGX 38,000 a month or UGX 300,000 a year.
+- Prices are US$9.99 a month or US$79.99 a year (US dollars only).
 
 ## For the coach
 - Sign in with your own account.
@@ -68,3 +68,13 @@ This version has passed automated checks. It still needs testing on a real phone
 - Removed "Cancel anytime": plans do not renew automatically.
 - Removed a large gap at the top of screens and a doubled medal on challenges.
 - On phones without a step sensor, indoor workouts no longer show a step-based score.
+
+## Client review, build 21
+
+- Prices are in US dollars only: $9.99 a month, $79.99 a year, in the app, the Terms and the website.
+- "Contact Support" on the subscription screen opens the in-app form instead of the phone's mail app.
+- The footer shows "@SanganakHQ" and opens www.sanganakhq.com.
+- "Rate WeGoFit" is shown on Android only, until there is an App Store listing.
+- On iPhone, screens no longer overlap the offline and trial banners.
+- The website now sends the chosen plan when starting a payment.
+- An iOS Simulator build is made alongside the Android APK.

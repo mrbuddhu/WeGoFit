@@ -104,14 +104,14 @@ Checked on 5 December 2026 from a developer machine, with the database simulated
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Sign in as a member without a subscription, choose Monthly | PesaPal page shows UGX 38,000 |
+| 1 | Sign in as a member without a subscription, choose Monthly | PesaPal page shows US$9.99 (also check which mobile money options appear) |
 | 2 | Check `subscriptions` in the dashboard | One row, `pending`, with a `GOFIT-` reference |
 | 3 | Pay with a PesaPal test method, return to the app, tap "Check Payment Status" | Row is `active` with `paid_at` and `next_billing_date`; premium unlocks |
 | 4 | Check the member's inbox | Receipt email arrives |
 | 5 | Open the notification URL again (function logs show it) | Dates do not move |
 | 6 | Run `select public.has_premium('<member id>');` | `true` |
 | 7 | Start another payment while active | Refused as already active |
-| 8 | Repeat 1 to 3 with Annual | UGX 300,000; next billing in one year |
+| 8 | Repeat 1 to 3 with Annual | US$79.99; access lasts one year |
 | 9 | Cancel on the PesaPal page | Premium stays locked |
 
 Then switch to live keys, remove `PESAPAL_BASE_URL`, make one real payment and refund it.
@@ -157,10 +157,16 @@ eas build --platform android --profile production   # AAB for Play
 
 ## Open questions for the client
 
-1. The in-app **Terms** now show UGX 38,000 / 300,000 and US$9.99 / 79.99, and say plans do not renew automatically. Please approve the wording.
+1. The in-app **Terms** now show US$9.99 / 79.99 only, and say plans do not renew automatically. Please approve the wording.
 2. The in-app **Privacy Policy** was updated for cloud sync, service providers and background location. Please have it reviewed, and publish the same text on the web.
 3. Which email addresses should be owner test accounts?
 4. Please send the light-mode logo and the revised cover photo.
 5. Is `support@wegofit.app` a monitored inbox?
 6. Google Play billing: which option from H3?
 7. Can you share the build 18 source, or confirm what changed in it?
+
+## USD only and iPhone builds
+1. Deploy the `pesapal-order` function so older app copies can no longer start a UGX payment.
+2. Make one real US$ payment on a Ugandan number and confirm MTN and Airtel Mobile Money are offered. This is not yet confirmed.
+3. An iPhone (not Simulator) build needs an Apple Developer account. Run `eas build -p ios --profile preview` once and sign in when asked.
+4. The website changes must be published to wegofit.app by whoever hosts it.

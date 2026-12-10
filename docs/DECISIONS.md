@@ -93,3 +93,9 @@ None of these is implemented.
 - Saved workout minutes are rounded down (at least 1), so 4:36 does not earn the 5-minute Squad points.
 - Indoors with no step sensor there is no integrity score and no challenge points, the same as other exercises the phone cannot check.
 - The Profile streak is the Squad leaderboard streak; it shows 0 when offline.
+
+## Client review (December 2026)
+- USD only, at the client's request. Old UGX subscription records are left as they are and still display their currency.
+- The server refuses non-USD orders. The UGX rows in `plan_prices` are kept, so no database change is needed.
+- The website had its own older prices ($20 / $192); they now match the app.
+- iOS is built for the Simulator only, because no Apple Developer credentials are set up.

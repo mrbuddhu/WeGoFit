@@ -1,6 +1,7 @@
-name: Android preview APK
+name: Preview builds
 
-# Builds the installable test APK when app code on the release branch changes.
+# Builds the Android test APK and an iOS Simulator app when app code on the release branch changes.
+# An iPhone build needs Apple Developer credentials, which are not set up yet.
 on:
   push:
     branches: ['fix/final-release']
@@ -14,3 +15,9 @@ jobs:
     params:
       platform: android
       profile: preview
+  ios_simulator:
+    name: Build iOS Simulator app
+    type: build
+    params:
+      platform: ios
+      profile: ios-simulator

@@ -42,7 +42,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.wegofit.mobile",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "WeGoFit uses your location to measure distance, pace and route during outdoor workouts.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "WeGoFit uses your location in the background to keep recording an outdoor workout while your screen is locked.",
@@ -66,7 +66,7 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "versionCode": 20,
+      "versionCode": 21,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
